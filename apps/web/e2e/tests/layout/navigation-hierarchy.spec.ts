@@ -234,8 +234,12 @@ test("release notes stay reachable and readable after being seen with notificati
     await notes.click();
     const dialog = testPage.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "View commits" }).first().click();
-    await expect(dialog.locator(".markdown-body").first()).toContainText(/\S.{20}/);
+    await dialog.getByRole("radio", { name: "All commits" }).first().click();
+    await expect(dialog.getByTestId("release-entry-list").first()).toHaveAttribute(
+      "data-view",
+      "commits",
+    );
+    await expect(dialog.getByTestId("release-entry-row").first()).toContainText(/\S+/);
     await testPage.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   }

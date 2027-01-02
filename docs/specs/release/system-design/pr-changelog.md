@@ -7,6 +7,7 @@ requirements:
   - REQ-RELEASE-PR-CHANGELOG-003
   - REQ-RELEASE-PR-CHANGELOG-004
   - REQ-RELEASE-PR-CHANGELOG-005
+  - REQ-RELEASE-PR-CHANGELOG-006
 ---
 
 # User-facing changelog design
@@ -107,6 +108,38 @@ Installed v0.3.0 · Available v0.4.0
 ```
 
 The phone uses the same stacked timeline with a full-width filter.
+
+## Release rows
+
+For REQ-RELEASE-PR-CHANGELOG-006, a pure function in the web app parses the
+existing `notes` and `commits` strings of one release. The generated JSON and
+the release tooling stay as they are, so published releases gain rows too.
+
+- A `###` heading starts a group. A top-level bullet starts an entry, and its
+  indented lines, including media, belong to that entry.
+- The trailing PR link and `by` credit become row metadata. The leading
+  severity label becomes the row category.
+- The headline is the commit entry with the same PR number, without its scope
+  prefix, with the first letter capitalized. Without a match, the entry text is
+  the headline and the row does not expand.
+  A release without a commit list is itself a list of titles and gets the same
+  cleanup. Only plain words are capitalized, so names such as `iOS` keep their
+  casing.
+- Inline emphasis, strike and code remain formatted in headlines. Link labels
+  remain readable without creating an interactive link inside the row button.
+- A highlight from a severity group moves to the group of its commit entry, at
+  that entry's position. Without a match it stays in its severity group.
+- In All commits, a commit row retains the details and media from every
+  matching highlight.
+- Any non-blank content outside headings and entries makes the parser return
+  nothing. The article then renders the Markdown as it does for REQ-002.
+
+Rows are used by both surfaces through `ReleaseEntryBody`. The disclosure
+button holds the chevron, label and headline. PR and author links are its
+siblings, never its children. Open state is local to the mounted row and starts
+open only for breaking and warning entries. A Highlights and All commits toggle
+group replaces the View commits button. Release dates are formatted for the
+active locale in UTC. Avatars are initials, so no image is requested.
 
 ## Kandev agent workflow and first release coverage
 

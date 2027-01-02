@@ -136,7 +136,7 @@ export function ReleaseNotesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] flex-col gap-0 sm:max-w-[560px] sm:p-5 [&>[data-slot=dialog-close]]:top-[22px] [&>[data-slot=dialog-close]]:max-md:top-4 [&>[data-slot=dialog-close]]:max-md:size-11 [&>[data-slot=dialog-close]]:[@media(pointer:coarse)]:top-4 [&>[data-slot=dialog-close]]:[@media(pointer:coarse)]:size-11">
+      <DialogContent className="flex max-h-[85dvh] flex-col gap-0 sm:max-w-3xl sm:p-5 [&>[data-slot=dialog-close]]:top-[22px] [&>[data-slot=dialog-close]]:max-md:top-4 [&>[data-slot=dialog-close]]:max-md:size-11 [&>[data-slot=dialog-close]]:[@media(pointer:coarse)]:top-4 [&>[data-slot=dialog-close]]:[@media(pointer:coarse)]:size-11">
         <DialogHeader className="shrink-0 pb-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-3 md:pr-10">
             <DialogTitle className="min-w-0 pr-12 max-md:flex max-md:min-h-11 max-md:items-center md:pr-0">

@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { expect, test } from "../fixtures/test-base";
 import type { ApiClient } from "./api-client";
+import type { PrAssetCapture } from "./pr-asset-capture";
 import {
   openInstallDialog,
   PACKAGE_PATH,
@@ -138,6 +139,9 @@ async function assertPickerGeometry(
     requireBox(trigger, `${surface} trigger`),
     requireBox(closeButton, `${surface} close`),
   ]);
+  if (surface === "desktop") {
+    expect(dialogBox.width, "desktop dialog max width").toBeLessThanOrEqual(768);
+  }
   const padding = await trigger.evaluate((node) => {
     const style = getComputedStyle(node);
     return { left: style.paddingLeft, right: style.paddingRight };
@@ -233,8 +237,26 @@ async function verifyLayoutScenario(args: {
   await expect(trigger).toHaveAccessibleName("Kandev release: 3 new releases");
   const scroller = dialog.getByTestId("release-notes-scroll");
   await expect(scroller).toBeVisible();
-  const closeButton = dialog.getByRole("button", { name: "Close" });
+  const closeButton = dialog.getByRole("button", { name: "Close", exact: true });
   await assertPickerGeometry(dialog, trigger, closeButton, surface);
+  const viewToggle = dialog.getByRole("radio", { name: "Highlights" }).first();
+  const rowTrigger = dialog
+    .locator('[data-testid="release-entry-row"] button[aria-expanded]')
+    .first();
+  await expect(rowTrigger).toBeVisible();
+  if (surface === "phone") {
+    const [toggleBox, rowBox] = await Promise.all([
+      requireBox(viewToggle, "phone release view toggle"),
+      requireBox(rowTrigger, "phone release row trigger"),
+    ]);
+    expect(toggleBox.height).toBeGreaterThanOrEqual(44);
+    expect(rowBox.height).toBeGreaterThanOrEqual(44);
+    const metadataLink = rowTrigger.locator("xpath=../..").locator("a").first();
+    if (await metadataLink.count()) {
+      const metadataBox = await requireBox(metadataLink, "phone release metadata link");
+      expect(metadataBox.height).toBeGreaterThanOrEqual(44);
+    }
+  }
   await page.screenshot({ path: info.outputPath(`whats-new-${surface}-closed.png`) });
 
   const before = await requireBox(trigger, `${surface} trigger before scroll`);
@@ -403,8 +425,10 @@ async function verifySingleRelease(args: {
   );
   await expect(dialog.getByText("Open Settings to migrate saved diagrams.")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Changelog" })).toBeVisible();
-  await clickOrTap(older.getByRole("button", { name: "View commits" }), isMobile);
-  await expect(older.getByRole("button", { name: "View entries" })).toBeVisible();
+  const allCommits = older.getByRole("radio", { name: "All commits" });
+  await clickOrTap(allCommits, isMobile);
+  await expect(allCommits).toHaveAttribute("aria-checked", "true");
+  await expect(older.getByTestId("release-entry-list")).toHaveAttribute("data-view", "commits");
 }
 
 async function assertRestoredGroup(args: {
@@ -524,7 +548,7 @@ async function verifyLocalizedLabel(args: {
   await assertPickerGeometry(
     localizedDialog,
     trigger,
-    localizedDialog.getByRole("button", { name: "Close" }),
+    localizedDialog.getByRole("button", { name: "Close", exact: true }),
     "phone",
   );
   await assertNoDocumentHorizontalOverflow(page, "320px localized What's New");
@@ -547,10 +571,43 @@ async function verifyLocalizedLabel(args: {
   await apiClient.saveUserSettings({ release_notes_last_seen_version: previous });
 }
 
-async function checkWhatsNew(page: Page, apiClient: ApiClient, info: TestInfo, isMobile: boolean) {
+async function checkWhatsNew(
+  page: Page,
+  apiClient: ApiClient,
+  info: TestInfo,
+  isMobile: boolean,
+  prCapture: PrAssetCapture,
+) {
   const releaseCards = page.locator(hostChangelogSelector);
   await page.goto("/settings/changelog?product=%40host");
   await expect(releaseCards.nth(3)).toBeVisible();
+  const newestEntry = releaseCards.first();
+  const highlights = newestEntry.getByRole("radio", { name: "Highlights" });
+  const allCommits = newestEntry.getByRole("radio", { name: "All commits" });
+  await expect(highlights).toHaveAttribute("aria-checked", "true");
+  const rowTrigger = newestEntry
+    .locator('[data-testid="release-entry-row"] button[aria-expanded]')
+    .first();
+  await expect(rowTrigger).toBeVisible();
+  const rowExpanded = await rowTrigger.getAttribute("aria-expanded");
+  if (isMobile) await clickOrTap(rowTrigger, true);
+  else {
+    await rowTrigger.focus();
+    await rowTrigger.press("Enter");
+  }
+  await expect(rowTrigger).toHaveAttribute(
+    "aria-expanded",
+    rowExpanded === "true" ? "false" : "true",
+  );
+  await clickOrTap(allCommits, isMobile);
+  await expect(allCommits).toHaveAttribute("aria-checked", "true");
+  await expect(newestEntry.getByTestId("release-entry-list")).toHaveAttribute(
+    "data-view",
+    "commits",
+  );
+  await clickOrTap(highlights, isMobile);
+  await expect(highlights).toHaveAttribute("aria-checked", "true");
+  if (isMobile) await assertNoDocumentHorizontalOverflow(page, "phone settings changelog rows");
   const [newest, middle, oldest, previous] = await releaseCards.evaluateAll(
     (cards, idPrefix) =>
       cards.slice(0, 4).map((card) => card.getAttribute("data-testid")?.slice(idPrefix.length)),
@@ -579,6 +636,14 @@ async function checkWhatsNew(page: Page, apiClient: ApiClient, info: TestInfo, i
   const trigger = pickerTrigger(dialog);
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAccessibleName("Kandev release: 3 new releases");
+  await expect(releases.first().getByRole("radio", { name: "Highlights" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await prCapture.screenshot(isMobile ? "whats-new-dialog-phone" : "whats-new-dialog-desktop", {
+    caption: isMobile ? "What's New dialog on phone" : "What's New dialog on desktop",
+    locator: dialog,
+  });
 
   if (isMobile) {
     await verifyLayoutScenario({ page, dialog, info, surface: "phone", isMobile: true });
@@ -617,6 +682,7 @@ export function testPluginChangelog() {
     testPage,
     apiClient,
     isMobile,
+    prCapture,
   }, info) => {
     test.setTimeout(120_000);
     const releases = composeFixtureReleases(info.outputPath("plugin-repository"));
@@ -649,7 +715,7 @@ export function testPluginChangelog() {
       await uploadPackage(testPage, PACKAGE_PATH);
       await expect(testPage.getByTestId(`plugin-row-${PLUGIN_ID}`)).toBeVisible();
 
-      await checkWhatsNew(testPage, apiClient, info, isMobile);
+      await checkWhatsNew(testPage, apiClient, info, isMobile, prCapture);
 
       await testPage.goto("/settings/changelog");
       await testPage.getByTestId("changelog-page-2").press("Enter");

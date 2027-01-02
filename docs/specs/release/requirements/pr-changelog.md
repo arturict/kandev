@@ -43,6 +43,17 @@ Readers need both a short explanation of each change and a complete record of me
 - **AC-RELEASE-PR-CHANGELOG-005.2:** Each merged PR in the Stable range shall count once, including maintenance work. Related issue references shall not count. Dry-run and published output shall agree for the same source. The website shall support keyboard and phone use and preserve older release navigation.
 - **AC-RELEASE-PR-CHANGELOG-005.3:** Discord shall sample tailored highlights and separate commit highlights within its existing single-message limit, link the exact release for all entries and show complete counts without counting a highlight twice. Existing notification eligibility, attribution, recovery and in-app commit browsing shall remain intact.
 
+### REQ-RELEASE-PR-CHANGELOG-006: Scan a release quickly
+
+Readers can scan a release by headline and open only the entries they care about.
+
+- **AC-RELEASE-PR-CHANGELOG-006.1:** What's New and the Changelog settings page show each Kandev entry as one row with a headline, PR link and known author. The headline is the matching shipped commit title with its conventional type and scope prefix removed and its first letter capitalized. Without a matching commit, the entry text is the headline and the row does not expand. A row opens and closes its description and media by pointer or keyboard.
+- **AC-RELEASE-PR-CHANGELOG-006.2:** Rows are grouped by type of work, with a count per group. Breaking change and warning rows sit among the other rows of their group, keep their label, and start open. Other rows start closed. No separate notice block precedes the groups.
+- **AC-RELEASE-PR-CHANGELOG-006.3:** A release with highlights offers a Highlights and All commits choice that applies to that release only. Highlights is the default. In All commits, each matching commit row keeps the details and media from every matching highlight. A release with only commits shows its rows without the choice.
+- **AC-RELEASE-PR-CHANGELOG-006.4:** Release text that cannot be shown as rows remains fully readable as formatted text.
+- **AC-RELEASE-PR-CHANGELOG-006.5:** On desktop, What's New is up to 768 px wide. On phones, headlines wrap, details sit below them, touch targets are at least 44 px high and the page does not scroll sideways.
+
 ## Exclusions
 
-No changes to Nightly, plugin publishing, historical tags, mandatory checks for human authors or Discord delivery frequency.
+
+Installed plugin entries keep their current layout. The release file format, GitHub release body, public release website output and Discord output do not change. No changes to Nightly, plugin publishing, historical tags, mandatory checks for human authors or Discord delivery frequency.
