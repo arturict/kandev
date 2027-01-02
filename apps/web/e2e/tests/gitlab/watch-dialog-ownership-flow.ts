@@ -1,3 +1,4 @@
+import { selectWatchAgentProfile } from "../../helpers/watch-agent-profile";
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import type { ApiClient } from "../../helpers/api-client";
 import type { SeedData } from "../../fixtures/test-base";
@@ -31,7 +32,7 @@ async function openCreate(page: Page, kind: Kind, f: WatchFixture, mobile: boole
   await activate(section.getByRole("button", { name: "New watch", exact: true }), mobile);
   await choose(page, "Workflow", f.name, mobile);
   await choose(page, "Workflow step", `${f.name} step`, mobile);
-  await choose(page, "Agent profile", f.agentLabel, mobile);
+  await selectWatchAgentProfile(page, "gitlab-watch-agent-profile", f.agentProfileId, mobile);
   await choose(page, "Executor profile", f.profileName, mobile);
 }
 async function readWatches(api: ApiClient, kind: Kind, workspaceId: string) {

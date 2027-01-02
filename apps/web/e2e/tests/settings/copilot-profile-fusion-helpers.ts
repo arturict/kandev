@@ -99,7 +99,9 @@ export async function verifyFusion(
     if (mobile) await closeModelConfigSheetIfOpen(page);
     else await page.keyboard.press("Escape");
     await expect(trigger).toContainText("Copilot Fusion / High");
-    await expect(page.locator("pre code").filter({ hasText: preset }).first()).toBeVisible();
+    const preview = page.getByTestId("profile-command-preview-row");
+    await activate(preview.locator("button[aria-expanded=false]"));
+    await expect(preview.locator("pre code")).toContainText(preset);
     const save = async () => {
       const saved = waitForHttp(
         page,
@@ -134,7 +136,7 @@ export async function verifyFusion(
       .getByRole("combobox")
       .boundingBox();
     expect(refreshBox!.y).toBeCloseTo(modelBox!.y, 0);
-    if (!mobile) expect(modeBox!.y).toBeCloseTo(modelBox!.y, 0);
+    expect(modeBox!.y).toBeGreaterThanOrEqual(modelBox!.y + modelBox!.height);
     expect((await remove.boundingBox())!.y).toBeGreaterThanOrEqual(modeBox!.y + modeBox!.height);
     await capture.screenshot("tier-unavailable");
     await activate(remove);

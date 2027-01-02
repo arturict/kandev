@@ -45,6 +45,7 @@ export async function saveRestartRequiredOverride(page: Page, touch: boolean) {
     await expect(toggle).toBeChecked();
     await expect(settings.getByText("Restart required", { exact: true })).toBeVisible();
   } finally {
+    await activate(card.locator("button[aria-expanded=false]"));
     const useDefault = card.getByRole("button", { name: "Use default", exact: true });
     if (await useDefault.isEnabled()) {
       await activate(useDefault);

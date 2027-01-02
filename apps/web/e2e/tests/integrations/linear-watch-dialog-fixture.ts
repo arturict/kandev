@@ -6,7 +6,6 @@ import { randomUUID } from "node:crypto";
 import { expect, type TestInfo } from "@playwright/test";
 import type { ApiClient } from "../../helpers/api-client";
 import type { WatchSeed } from "./linear-watch-dialog-test";
-import { toAgentProfileOption } from "../../../lib/state/slices/settings/types";
 import { makeGitEnv } from "../../helpers/git-helper";
 
 function git(directory: string, args: string[], env?: NodeJS.ProcessEnv) {
@@ -24,7 +23,7 @@ export type LinearWatchFixture = {
   name: string;
   workflowId: string;
   stepId: string;
-  agentLabel: string;
+  agentProfileId: string;
   profileId: string;
   profileName: string;
   repositoryId: string;
@@ -100,20 +99,13 @@ export async function withLinearWatchFixture(
     const profile = await api.createExecutorProfile(worktree!.id, `${name} Worktree`);
     profileId = profile.id;
     const repository = await api.createRepository(workspaceId, source, "main");
-    const { agents } = await api.listAgents();
-    const agent = agents.find((item) =>
-      item.profiles.some((profile) => profile.id === seed.agentProfileId),
-    );
-    expect(agent).toBeDefined();
-    const agentProfile = agent!.profiles.find((profile) => profile.id === seed.agentProfileId)!;
-    const agentLabel = toAgentProfileOption(agent!, agentProfile).label;
     checkpoints.push({ phase: "before-flow", snapshots: guards.map((g) => snapshot(g.directory)) });
     await run({
       workspaceId,
       name,
       workflowId: workflow.id,
       stepId: step.id,
-      agentLabel,
+      agentProfileId: seed.agentProfileId,
       profileId,
       profileName: profile.name,
       repositoryId: repository.id,

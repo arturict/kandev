@@ -33,9 +33,15 @@ export async function verifyCopilotLongContext(
     await testPage.goto(`/settings/agents/copilot-acp/profiles/${profile.id}`);
     const row = testPage.getByTestId("cli-flag-curated-long_context");
     const toggle = row.getByRole("switch");
-    const command = testPage.locator("pre code").filter({ hasText: "mock-agent" });
+    const preview = testPage.getByTestId("profile-command-preview-row");
+    const openPreview = () => {
+      const disclosure = preview.locator("button[aria-expanded=false]");
+      return mobile ? disclosure.tap() : disclosure.click();
+    };
+    const command = preview.locator("pre code").filter({ hasText: "mock-agent" });
     await expect(toggle).toBeVisible();
     await expect(toggle).not.toBeChecked();
+    await openPreview();
     await expect(command).toBeVisible();
     await expect(command).not.toContainText(flag);
 
@@ -61,6 +67,7 @@ export async function verifyCopilotLongContext(
     );
     await testPage.reload();
     await expect(toggle).toBeChecked();
+    await openPreview();
     await expect(command).toContainText(flag);
 
     if (mobile) {

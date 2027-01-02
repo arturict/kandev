@@ -43,6 +43,10 @@ async function openSettingsFromTaskPicker(page: Page, workspaceId: string, mobil
     await page.getByRole("button", { name: "Settings", exact: true }).click();
   }
   await activate(page.locator('a[href="/settings/workspaces"]:visible').first(), mobile);
+  const overview = page
+    .getByTestId("workspace-overview-link")
+    .and(page.locator(`a[href="/settings/workspaces/${workspaceId}"]`));
+  await activate(overview, mobile);
   const repositories = page
     .getByRole("main")
     .locator(`a[href="/settings/workspaces/${workspaceId}/repositories"]`)

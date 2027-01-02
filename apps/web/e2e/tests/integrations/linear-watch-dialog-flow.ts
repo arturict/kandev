@@ -1,3 +1,4 @@
+import { selectWatchAgentProfile } from "../../helpers/watch-agent-profile";
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import type { ApiClient } from "../../helpers/api-client";
 import type { WatchSeed } from "./linear-watch-dialog-test";
@@ -46,7 +47,12 @@ async function openCreate(page: Page, fixture: LinearWatchFixture, mobile: boole
   await choose(page, "Workspace", fixture.name, mobile);
   await choose(page, "Workflow", fixture.name, mobile);
   await choose(page, "Workflow Step", `${fixture.name} step`, mobile);
-  await choose(page, "Agent Profile", fixture.agentLabel, mobile);
+  await selectWatchAgentProfile(
+    page,
+    "linear-issue-watch-agent-profile",
+    fixture.agentProfileId,
+    mobile,
+  );
   await choose(page, "Executor Profile", fixture.profileName, mobile);
   // Keep the disposable watch paused; this suite never launches provider tasks.
   await press(dialog.getByRole("switch", { name: "Enabled", exact: true }), mobile);
