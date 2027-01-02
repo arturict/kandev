@@ -151,6 +151,8 @@ func IsKnownSafeGitFlag(arg string) bool {
 		"--stdin",
 		"--no-split-index",
 		"--modified",
+		"--name-only",
+		"--diff-filter=U",
 		"--others",
 		"--exclude-standard",
 		"--index-info",

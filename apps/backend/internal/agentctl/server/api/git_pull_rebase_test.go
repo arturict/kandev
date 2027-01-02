@@ -270,3 +270,87 @@ func TestHandleGitAbort_ClearsInProgressMerge(t *testing.T) {
 	}
 	assertAbortRestoredRepo(t, repoDir, featureTip)
 }
+
+// setupModifyDeleteBranches leaves repoDir on feature/x, which edits a file that
+// origin/main has deleted. Git reports that as "CONFLICT (modify/delete)" without
+// the "Merge conflict in <file>" text of a content conflict. The umlaut is there
+// because Git quotes such paths in some listings. Returns the feature tip.
+func setupModifyDeleteBranches(t *testing.T, repoDir, file string) string {
+	t.Helper()
+	commitLocally(t, repoDir, file, "base version\n", "feat: add file")
+	runGitAPI(t, repoDir, "push", "origin", "main")
+
+	runGitAPI(t, repoDir, "checkout", "-b", "feature/x")
+	commitLocally(t, repoDir, file, "feature version\n", "feat: feature edit")
+	featureTip := strings.TrimSpace(runGitAPI(t, repoDir, "rev-parse", "HEAD"))
+
+	runGitAPI(t, repoDir, "checkout", "main")
+	runGitAPI(t, repoDir, "rm", "--", file)
+	runGitAPI(t, repoDir, "commit", "-m", "feat: delete file")
+	runGitAPI(t, repoDir, "push", "origin", "main")
+	runGitAPI(t, repoDir, "checkout", "feature/x")
+	return featureTip
+}
+
+func TestHandleGitRebase_ModifyDeleteConflictAutoAborts(t *testing.T) {
+	const file = "gelöscht.txt"
+	for _, tt := range []struct{ name, path, body string }{
+		{"rebase", "/api/v1/git/rebase", `{"base_branch": "main"}`},
+		{"pull rebase", "/api/v1/git/pull", `{"rebase": true}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repoDir, cleanup := setupAPITestRepo(t)
+			t.Cleanup(cleanup)
+			// feature/x has no upstream, so a pull integrates origin/main as well.
+			featureTip := setupModifyDeleteBranches(t, repoDir, file)
+
+			result := postGitJSON(t, newPullAPIServer(t, repoDir), tt.path, tt.body)
+
+			if result.Success {
+				t.Fatalf("operation reported success despite a conflict: %+v", result)
+			}
+			if len(result.ConflictFiles) != 1 || result.ConflictFiles[0] != file {
+				t.Errorf("ConflictFiles = %q, want [%s] (output=%q)", result.ConflictFiles, file, result.Output)
+			}
+			assertAbortRestoredRepo(t, repoDir, featureTip)
+			if branch := strings.TrimSpace(runGitAPI(t, repoDir, "branch", "--show-current")); branch != "feature/x" {
+				t.Errorf("current branch = %q, want feature/x", branch)
+			}
+		})
+	}
+}
+
+func TestHandleGitMerge_ReportsModifyDeleteConflict(t *testing.T) {
+	const file = "gelöscht.txt"
+	repoDir, cleanup := setupAPITestRepo(t)
+	t.Cleanup(cleanup)
+	setupModifyDeleteBranches(t, repoDir, file)
+
+	result := postGitJSON(t, newPullAPIServer(t, repoDir), "/api/v1/git/merge", `{"base_branch": "main"}`)
+
+	if len(result.ConflictFiles) != 1 || result.ConflictFiles[0] != file {
+		t.Errorf("ConflictFiles = %q, want [%s] (output=%q)", result.ConflictFiles, file, result.Output)
+	}
+	// Merge conflicts stay in place for the user to resolve.
+	if _, err := os.Stat(filepath.Join(repoDir, ".git", "MERGE_HEAD")); err != nil {
+		t.Errorf("merge is no longer in progress: %v", err)
+	}
+}
+
+// A rebase the user started in a terminal is not this operation's to abort.
+func TestHandleGitRebase_KeepsConflictsOfEarlierRebase(t *testing.T) {
+	repoDir, cleanup := setupAPITestRepo(t)
+	t.Cleanup(cleanup)
+	setupConflictingBranches(t, repoDir)
+	runGitAPI(t, repoDir, "push", "origin", "main")
+	runGitAPIExpectFailure(t, repoDir, "rebase", "main")
+
+	result := postGitJSON(t, newPullAPIServer(t, repoDir), "/api/v1/git/rebase", `{"base_branch": "main"}`)
+
+	if result.Success || len(result.ConflictFiles) != 0 {
+		t.Errorf("result = %+v, want a failure without conflict files", result)
+	}
+	if _, err := os.Stat(filepath.Join(repoDir, ".git", "rebase-merge")); err != nil {
+		t.Errorf("the earlier rebase is gone: %v", err)
+	}
+}

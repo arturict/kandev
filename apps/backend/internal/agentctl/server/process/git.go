@@ -458,28 +458,28 @@ func (g *GitOperator) hasUncommittedChanges(ctx context.Context) (bool, error) {
 	return strings.TrimSpace(output) != "", nil
 }
 
-// parseConflictFiles parses conflict file names from git output
-func (g *GitOperator) parseConflictFiles(output string) []string {
-	var conflicts []string
-	lines := strings.Split(output, "\n")
-
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		// Look for "CONFLICT" markers in git output
-		if strings.HasPrefix(line, "CONFLICT") {
-			// Extract file name from patterns like:
-			// "CONFLICT (content): Merge conflict in <file>"
-			// "CONFLICT (add/add): Merge conflict in <file>"
-			if idx := strings.Index(line, "Merge conflict in "); idx != -1 {
-				file := strings.TrimSpace(line[idx+len("Merge conflict in "):])
-				if file != "" {
-					conflicts = append(conflicts, file)
-				}
-			}
-		}
+// unmergedFiles returns the paths the index records as unmerged. Git's CONFLICT
+// messages are no substitute: their wording depends on the conflict type and on
+// the locale.
+func (g *GitOperator) unmergedFiles(ctx context.Context) []string {
+	output, err := g.runGitCommand(ctx, "diff", "--cached", "--name-only", "--diff-filter=U", "-z")
+	if err != nil {
+		g.logger.Warn("failed to list unmerged files", zap.Error(err))
+		return nil
 	}
+	return strings.FieldsFunc(output, func(r rune) bool { return r == 0 })
+}
 
-	return conflicts
+// runIntegrationCommand runs a pull, rebase or merge and returns the files it
+// left in conflict. Conflicts that were there before belong to an operation
+// this command did not start, so they are not reported and never aborted.
+func (g *GitOperator) runIntegrationCommand(ctx context.Context, args ...string) (string, []string, error) {
+	alreadyUnmerged := len(g.unmergedFiles(ctx)) > 0
+	output, err := g.runGitCommand(ctx, args...)
+	if err == nil || alreadyUnmerged {
+		return output, nil, err
+	}
+	return output, g.unmergedFiles(ctx), err
 }
 
 // Pull performs a git pull operation.
@@ -536,12 +536,12 @@ func (g *GitOperator) Pull(ctx context.Context, rebase bool) (*GitOperationResul
 		args = []string{"pull", remote, pullBranch}
 	}
 
-	output, err := g.runGitCommand(ctx, args...)
+	output, conflictFiles, err := g.runIntegrationCommand(ctx, args...)
 	result.Output = output
 
 	if err != nil {
 		result.Error = err.Error()
-		result.ConflictFiles = g.parseConflictFiles(output)
+		result.ConflictFiles = conflictFiles
 
 		// For rebase conflicts, auto-abort to restore clean state
 		if rebase && len(result.ConflictFiles) > 0 {
@@ -896,12 +896,12 @@ func (g *GitOperator) Rebase(ctx context.Context, baseBranch string) (*GitOperat
 	}
 
 	// Perform the rebase
-	rebaseOutput, err := g.runGitCommand(ctx, "rebase", target)
+	rebaseOutput, conflictFiles, err := g.runIntegrationCommand(ctx, "rebase", target)
 	result.Output = prepareOutput + rebaseOutput
 
 	if err != nil {
 		result.Error = err.Error()
-		result.ConflictFiles = g.parseConflictFiles(rebaseOutput)
+		result.ConflictFiles = conflictFiles
 
 		// Auto-abort rebase on conflicts to restore clean state
 		if len(result.ConflictFiles) > 0 {
@@ -969,12 +969,12 @@ func (g *GitOperator) Merge(ctx context.Context, baseBranch string) (*GitOperati
 	}
 
 	// Perform the merge
-	mergeOutput, err := g.runGitCommand(ctx, "merge", target)
+	mergeOutput, conflictFiles, err := g.runIntegrationCommand(ctx, "merge", target)
 	result.Output = prepareOutput + mergeOutput
 
 	if err != nil {
 		result.Error = err.Error()
-		result.ConflictFiles = g.parseConflictFiles(mergeOutput)
+		result.ConflictFiles = conflictFiles
 		// For merge conflicts, leave in place so user can resolve
 		// Do NOT auto-abort like we do for rebase
 		return result, nil
