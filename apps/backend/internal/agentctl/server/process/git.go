@@ -255,8 +255,25 @@ func (g *GitOperator) runGitCommandWithEnvironment(
 	environmentOverrides map[string]string,
 	args ...string,
 ) (string, error) {
+	output, stderrOutput, err := g.runGitCommandStreams(ctx, environmentOverrides, args...)
+	if stderrOutput != "" {
+		if output != "" {
+			output += "\n"
+		}
+		output += stderrOutput
+	}
+	return output, err
+}
+
+// runGitCommandStreams returns stdout and stderr separately. Use it when stdout
+// is parsed: Git also writes warnings and traces to stderr when it succeeds.
+func (g *GitOperator) runGitCommandStreams(
+	ctx context.Context,
+	environmentOverrides map[string]string,
+	args ...string,
+) (string, string, error) {
 	if err := validateGitCommandArgs(args); err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	g.logger.Debug("executing git command", zap.Strings("args", args))
@@ -279,12 +296,6 @@ func (g *GitOperator) runGitCommandWithEnvironment(
 		err = execCtxErr
 	}
 	output := stdout.String()
-	if stderr.Len() > 0 {
-		if output != "" {
-			output += "\n"
-		}
-		output += stderr.String()
-	}
 	stderrOutput := stderr.String()
 	if len(args) > 0 && args[0] == "push" {
 		output = g.sanitizeGitPushOutput(output)
@@ -292,10 +303,10 @@ func (g *GitOperator) runGitCommandWithEnvironment(
 	}
 
 	if err != nil {
-		return output, fmt.Errorf("%w: %s", err, strings.TrimSpace(stderrOutput))
+		return output, stderrOutput, fmt.Errorf("%w: %s", err, strings.TrimSpace(stderrOutput))
 	}
 
-	return output, nil
+	return output, stderrOutput, nil
 }
 
 func gitOperatorTimeout(args []string) time.Duration {
@@ -462,7 +473,7 @@ func (g *GitOperator) hasUncommittedChanges(ctx context.Context) (bool, error) {
 // messages are no substitute: their wording depends on the conflict type and on
 // the locale.
 func (g *GitOperator) unmergedFiles(ctx context.Context) []string {
-	output, err := g.runGitCommand(ctx, "diff", "--cached", "--name-only", "--diff-filter=U", "-z")
+	output, _, err := g.runGitCommandStreams(ctx, nil, "diff", "--cached", "--name-only", "--diff-filter=U", "-z")
 	if err != nil {
 		g.logger.Warn("failed to list unmerged files", zap.Error(err))
 		return nil

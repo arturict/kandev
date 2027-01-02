@@ -45,8 +45,8 @@ use that list for `conflict_files` and the automatic rebase abort.
 Run from `apps/backend`:
 
 ```bash
-go test ./internal/agentctl/server/api -run 'TestHandleGit' -count=1
-go test ./internal/agentctl/server/process ./internal/common/securityutil -count=1
+go test -tags fts5 ./internal/agentctl/server/api -run 'TestHandleGit' -count=1
+go test -tags fts5 -timeout 28m ./internal/agentctl/server/process ./internal/common/securityutil -count=1
 ```
 
 ## Files Likely Touched
@@ -66,8 +66,10 @@ None.
 
 Implemented as described.
 
-- The new modify/delete tests for Rebase, Pull in rebase mode and Merge fail on
-  the previous code: no files are returned, `.git/rebase-merge` still exists and
-  HEAD is detached.
+- The new modify/delete tests fail on the previous code. Rebase and Pull in
+  rebase mode return no files, `.git/rebase-merge` still exists and HEAD is
+  detached. Merge returns no files; it stays in progress, as intended.
+- A rename/delete conflict aborts the rebase and returns the new path.
+- With `GIT_TRACE=1` the conflict is still reported and the rebase aborted.
 - All commands above pass.
 - Git with translated messages was not run.

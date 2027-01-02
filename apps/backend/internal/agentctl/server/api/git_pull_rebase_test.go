@@ -354,3 +354,45 @@ func TestHandleGitRebase_KeepsConflictsOfEarlierRebase(t *testing.T) {
 		t.Errorf("the earlier rebase is gone: %v", err)
 	}
 }
+
+// One side renames a file that the other side deletes.
+func TestHandleGitRebase_RenameDeleteConflictAutoAborts(t *testing.T) {
+	repoDir, cleanup := setupAPITestRepo(t)
+	t.Cleanup(cleanup)
+	commitLocally(t, repoDir, "old.txt", "one\ntwo\nthree\n", "feat: add file")
+	runGitAPI(t, repoDir, "checkout", "-b", "feature/x")
+	runGitAPI(t, repoDir, "rm", "--", "old.txt")
+	runGitAPI(t, repoDir, "commit", "-m", "feat: delete file")
+	featureTip := strings.TrimSpace(runGitAPI(t, repoDir, "rev-parse", "HEAD"))
+	runGitAPI(t, repoDir, "checkout", "main")
+	runGitAPI(t, repoDir, "mv", "old.txt", "new.txt")
+	runGitAPI(t, repoDir, "commit", "-m", "feat: rename file")
+	runGitAPI(t, repoDir, "push", "origin", "main")
+	runGitAPI(t, repoDir, "checkout", "feature/x")
+
+	result := postGitJSON(t, newPullAPIServer(t, repoDir), "/api/v1/git/rebase", `{"base_branch": "main"}`)
+
+	if len(result.ConflictFiles) != 1 || result.ConflictFiles[0] != "new.txt" {
+		t.Errorf("ConflictFiles = %q, want [new.txt] (output=%q)", result.ConflictFiles, result.Output)
+	}
+	assertAbortRestoredRepo(t, repoDir, featureTip)
+}
+
+// Git writes traces and warnings to stderr also when it succeeds. They are not
+// paths, so they must not look like files that were unmerged before.
+func TestHandleGitRebase_IgnoresStderrWhenListingConflicts(t *testing.T) {
+	const file = "deleted.txt"
+	repoDir, cleanup := setupAPITestRepo(t)
+	t.Cleanup(cleanup)
+	featureTip := setupModifyDeleteBranches(t, repoDir, file)
+	server := newPullAPIServer(t, repoDir)
+	t.Setenv("GIT_TRACE", "1")
+
+	result := postGitJSON(t, server, "/api/v1/git/rebase", `{"base_branch": "main"}`)
+	t.Setenv("GIT_TRACE", "0")
+
+	if len(result.ConflictFiles) != 1 || result.ConflictFiles[0] != file {
+		t.Errorf("ConflictFiles = %q, want [%s] (output=%q)", result.ConflictFiles, file, result.Output)
+	}
+	assertAbortRestoredRepo(t, repoDir, featureTip)
+}

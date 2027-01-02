@@ -25,11 +25,12 @@ result fields, the abort command and the operation lock do not change.
 
 ## Unmerged index entries
 
-Git's `CONFLICT` lines are written for people. Only content conflicts contain
-"Merge conflict in", and the text is translated. After
-a failed command the operator instead lists the unmerged entries of the index
-with `git diff --cached --name-only --diff-filter=U -z`, which also leaves paths
-with special characters unquoted. A nonempty list fills `conflict_files` and, for
+Git's `CONFLICT` lines are written for people. Some types, such as modify/delete
+and rename/delete, do not contain "Merge conflict in", and the text is
+translated. After a failed command the operator instead lists the unmerged
+entries of the index with `git diff --cached --name-only --diff-filter=U -z`,
+which also leaves paths with special characters unquoted. Only stdout is parsed,
+because Git can write warnings and traces to stderr. A nonempty list fills `conflict_files` and, for
 a rebase, starts `git rebase --abort`.
 
 ## Earlier conflicts
