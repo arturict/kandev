@@ -301,6 +301,12 @@ workspace contains child repositories, set `repo` to the child path relative to
 the workspace. Make `path` relative to that child repository. Do not use an
 absolute path, home shortcut, external URL, or data URL.
 
+To show a screenshot saved in the task artifacts folder
+(`$KANDEV_TASK_ARTIFACTS_DIR`), omit `repo` and use a path such as
+`.kandev-artifacts/screen.png`. Kandev looks in the workspace first, so a
+workspace file at the same path takes precedence. A reference that sets `repo`,
+including to the workspace folder name, does not read the artifacts folder.
+
 For compatibility, older calls can set `repo` to the workspace folder name.
 If the root has its own `.git` entry and no child has that name, the alias
 identifies the root. A child with that name always takes precedence. A failed

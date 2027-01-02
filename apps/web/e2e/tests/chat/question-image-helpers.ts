@@ -26,6 +26,27 @@ export function questionImageScript() {
   return `e2e:mcp:kandev:ask_user_question_kandev(${JSON.stringify({ questions })})\ne2e:message("Image questions complete.")`;
 }
 
+export function taskArtifactQuestionScript() {
+  const questions = [
+    {
+      id: "artifact",
+      prompt: "Approve this layout?",
+      images: [
+        {
+          id: "layout",
+          path: ".kandev-artifacts/question-preview.png",
+          alt: "Proposed layout",
+        },
+      ],
+      options: [
+        { label: "Approve", description: "Accept" },
+        { label: "Revise", description: "Request changes" },
+      ],
+    },
+  ];
+  return `e2e:mcp:kandev:ask_user_question_kandev(${JSON.stringify({ questions })})`;
+}
+
 export function seedQuestionImage(repositoryPath: string) {
   fs.copyFileSync(
     path.resolve(__dirname, "../../fixtures/rich-output-image.png"),
@@ -52,14 +73,17 @@ export async function openImageQuestions(
   api: ApiClient,
   seed: Seed,
   executor?: string,
-  script = questionImageScript(),
+  options: {
+    script?: string;
+    afterPending?: (taskId: string) => Promise<void>;
+  } = {},
 ) {
   const task = await api.createTaskWithAgent(
     seed.workspaceId,
     "Image questions",
     seed.agentProfileId,
     {
-      description: script,
+      description: options.script ?? questionImageScript(),
       workflow_id: seed.workflowId,
       workflow_step_id: seed.startStepId,
       repository_ids: [seed.repositoryId],
@@ -74,6 +98,7 @@ export async function openImageQuestions(
     message: "Image question must block its source session",
     timeout: 90_000,
   });
+  await options.afterPending?.(task.id);
   await page.goto(`/t/${task.id}`);
   const session = new SessionPage(page);
   await session.waitForLoad();

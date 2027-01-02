@@ -71,3 +71,9 @@ func TestQuestionImagesSchemaExplainsRepositoryScopes(t *testing.T) {
 	require.Contains(t, description, "set repo to its workspace-relative path. Resolve path inside that repository")
 	require.Contains(t, description, "when the workspace is a repository and no child has that name")
 }
+
+// @covers AC-TASKS-QUESTION-IMAGES-002.7
+func TestQuestionImagesSchemaExplainsTaskArtifacts(t *testing.T) {
+	require.Contains(t, questionImageSchemaDescription(), ".kandev-artifacts/<file>")
+	require.Contains(t, questionImageSchemaDescription(), "task artifacts folder ($KANDEV_TASK_ARTIFACTS_DIR)")
+}

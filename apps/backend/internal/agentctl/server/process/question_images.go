@@ -14,6 +14,7 @@ import (
 
 	"github.com/kandev/kandev/internal/clarification/protocol"
 	"github.com/kandev/kandev/internal/common/imagepreview"
+	storageworkspaces "github.com/kandev/kandev/internal/system/storage/workspaces"
 )
 
 // ReadQuestionImage reads only a raster file inside an authorized workspace root.
@@ -31,22 +32,42 @@ func (m *Manager) ReadQuestionImage(ctx context.Context, path, repo string) (*im
 	}
 	m.repoTrackersMu.RLock()
 	root, err := m.openQuestionImageRoot(repo)
+	artifactRelativePath, isArtifactPath := taskArtifactRelativePath(path)
+	artifactRoot := ""
+	if repo == "" && isArtifactPath {
+		artifactRoot = storageworkspaces.TaskArtifactsDir(m.questionImageWorkDir)
+	}
 	m.repoTrackersMu.RUnlock()
 	if err != nil {
 		return nil, questionImageFileError(err)
 	}
-	defer func() { _ = root.Close() }()
+	defer func() {
+		if root != nil {
+			_ = root.Close()
+		}
+	}()
 	if err = ctx.Err(); err != nil {
 		return nil, imagepreview.Unavailable
 	}
-	info, err := root.Stat(filepath.FromSlash(path))
+	imagePath := filepath.FromSlash(path)
+	info, err := root.Stat(imagePath)
+	if errors.Is(err, os.ErrNotExist) && artifactRoot != "" {
+		_ = root.Close()
+		root = nil
+		root, err = openQuestionImageBase(artifactRoot)
+		if err != nil {
+			return nil, questionImageFileError(err)
+		}
+		imagePath = filepath.FromSlash(artifactRelativePath)
+		info, err = root.Stat(imagePath)
+	}
 	if err != nil {
 		return nil, questionImageFileError(err)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, imagepreview.Unsupported
 	}
-	file, err := openQuestionImageFile(root, filepath.FromSlash(path))
+	file, err := openQuestionImageFile(root, imagePath)
 	if err != nil {
 		return nil, questionImageFileError(err)
 	}

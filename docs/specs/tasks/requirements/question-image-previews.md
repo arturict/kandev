@@ -26,6 +26,8 @@ defines delivery. The user approved implementation. Local changes implement this
 not yet describe a released version.
 The [repository scope fix plan](../../../plans/question-image-repository-scope/plan.md)
 tracks the correction from issue #5329 separately.
+The [task artifacts fix plan](../../../plans/question-image-task-artifacts/plan.md)
+tracks implementation and verification for AC-TASKS-QUESTION-IMAGES-002.7.
 
 ## Terms
 
@@ -92,6 +94,15 @@ tracks the correction from issue #5329 separately.
   inaccessible entries and broken or escaping symlinks. A missing image within
   that child shall not select a workspace-root image. Other unknown scopes and
   non-repository workspace roots shall retain their existing preview errors.
+- **AC-TASKS-QUESTION-IMAGES-002.7:** When the task has an
+  [artifacts folder](task-artifacts.md), a reference whose path starts with
+  `.kandev-artifacts/` and has no `repo` shall read that folder. A file at the
+  same path inside the workspace shall take precedence. The workspace-folder
+  alias from AC-TASKS-QUESTION-IMAGES-002.6 counts as a `repo` value and shall
+  not read the artifacts folder. A path or link that
+  leaves the artifacts folder shall not be read through this prefix. Without an
+  artifacts folder, the path shall be an ordinary workspace path. Tool discovery
+  and public documentation shall explain this prefix.
 
 ### REQ-TASKS-QUESTION-IMAGES-003: Accessible desktop and phone inspection
 

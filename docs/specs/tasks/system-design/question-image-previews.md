@@ -289,6 +289,26 @@ File availability remains a read-time outcome under AC-TASKS-QUESTION-IMAGES-002
 Question creation keeps structural validation. No new preflight, route, persistence
 field, or provider branch is necessary.
 
+### Task artifacts paths
+
+The [implementation plan](../../../plans/question-image-task-artifacts/plan.md)
+records the implementation and verification for AC-TASKS-QUESTION-IMAGES-002.7.
+
+`ReadQuestionImage` reads the literal workspace path first. It falls back to the
+[task artifacts folder](task-artifacts.md) only when all these conditions hold:
+
+- `repo` is empty and the path starts with `.kandev-artifacts/`, as recognized by
+  `taskArtifactRelativePath`, which file previews already use.
+- The literal read found no file. Other errors are returned unchanged.
+- `storageworkspaces.TaskArtifactsDir(questionImageWorkDir)` resolves a folder
+  from the task ownership marker.
+
+The artifacts folder is the confined root for the fallback. It is opened with
+`openQuestionImageBase`, which rejects a symlinked folder, and `os.Root` rejects
+links that leave it. The remaining path then passes the same regular-file, size,
+dimension and format checks as any other question image. Request data cannot
+choose the folder. Saved references, routes and error codes do not change.
+
 ### Bounded reads
 
 The new reader must enforce all of these conditions:

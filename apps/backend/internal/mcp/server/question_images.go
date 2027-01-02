@@ -37,6 +37,7 @@ func questionImageSchemaDescription() string {
 	return fmt.Sprintf("Each question needs a prompt and 2-6 labeled, described options. "+
 		"Use PNG or JPEG paths up to 4096 UTF-8 bytes. Preview limits are %d image per choice, %d references per question including choices, and %d distinct IDs per bundle. "+
 		"Reuse an ID only with the same path, repo, and alt. Omit repo for paths relative to the source session workspace root. "+
+		"With no repo, `.kandev-artifacts/<file>` reads the task artifacts folder ($KANDEV_TASK_ARTIFACTS_DIR) when no workspace file has that path. "+
 		"For a child repository, set repo to its workspace-relative path. Resolve path inside that repository. "+
 		"For compatibility, repo can name the workspace folder when the workspace is a repository and no child has that name. "+
 		"Use alt to describe the image. Optional one-word labels such as before or after must be unique per question. Use image_groups for paired or single previews.",

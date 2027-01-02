@@ -84,13 +84,9 @@ export async function exerciseChoiceImageQuestion(
   capture: PrAssetCapture,
 ) {
   await seedChoiceLayouts(page, seed.repositoryPath);
-  const { session, task } = await openImageQuestions(
-    page,
-    api,
-    seed,
-    undefined,
-    choiceScript(false),
-  );
+  const { session, task } = await openImageQuestions(page, api, seed, undefined, {
+    script: choiceScript(false),
+  });
   await page.reload();
   const overlay = session.clarificationOverlay();
   const group = overlay.getByRole("group", { name: "Wide layout", exact: true });
@@ -158,7 +154,9 @@ export async function exerciseChoiceImageQuestion(
     ),
   ).toBe(true);
 
-  const mixed = await openImageQuestions(page, api, seed, undefined, choiceScript(true));
+  const mixed = await openImageQuestions(page, api, seed, undefined, {
+    script: choiceScript(true),
+  });
   await expect(
     mixed.session.clarificationOverlay().getByRole("img", { name: "Proposed layout", exact: true }),
   ).toHaveCount(2);

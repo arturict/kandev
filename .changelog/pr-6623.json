@@ -1,0 +1,1 @@
+{"schemaVersion":2,"summary":"Question previews now load screenshots saved in a task's `.kandev-artifacts` folder when no workspace file exists."}
