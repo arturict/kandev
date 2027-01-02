@@ -16,13 +16,20 @@ import type { WorkloadRunObservation } from "@/lib/types/background-work";
 import { TaskManagerDialog } from "./task-manager";
 import { machineTotals, orderProcessTree, resolveOutputWorkload } from "./task-manager-model";
 
-const mockClient = vi.hoisted(() => ({
-  listResourceSessions: vi.fn(),
-  resources: { acquire: vi.fn(() => () => {}) },
-  onResourceDemandRejected: vi.fn<(listener: () => void) => () => void>(() => () => {}),
-  subscribeSystemMetrics: vi.fn(() => () => {}),
-  setSystemMetricsActive: vi.fn(),
-}));
+const mockClient = vi.hoisted(() => {
+  const resourceDemandRejectedListeners = new Set<() => void>();
+  return {
+    listResourceSessions: vi.fn(),
+    resources: { acquire: vi.fn(() => () => {}) },
+    resourceDemandRejectedListeners,
+    onResourceDemandRejected: vi.fn<(listener: () => void) => () => void>((listener) => {
+      resourceDemandRejectedListeners.add(listener);
+      return () => resourceDemandRejectedListeners.delete(listener);
+    }),
+    subscribeSystemMetrics: vi.fn(() => () => {}),
+    setSystemMetricsActive: vi.fn(),
+  };
+});
 const routerPush = vi.hoisted(() => vi.fn());
 const responsive = vi.hoisted(() => ({ isMobile: false }));
 
@@ -44,6 +51,9 @@ vi.mock("@/lib/routing/client-router", () => ({
 
 const COMMAND = "go test ./...";
 const SESSION_FOOTER = "task-manager-session-footer";
+const SEARCH_BUTTON = "task-manager-search-button";
+const DETAIL_S1 = "task-manager-detail-s1";
+const STORE_CAPTURE_ERROR = "Task Manager store was not captured";
 const STORAGE = "Storage tests";
 const RUN_SUITE = "Run suite";
 const CHOOSE_SESSION_LABEL = "Choose a session";
@@ -51,6 +61,10 @@ const SEARCH_SESSIONS = "Search sessions";
 const PICKER_CONTENT = "task-manager-session-picker-content";
 const SEARCH_INPUT = "task-manager-search";
 const PROCESS_7 = "task-manager-process-7";
+const ROW_S1 = "task-manager-row-s1";
+const ROW_S2 = "task-manager-row-s2";
+const CPU_S1 = "task-manager-cpu-s1";
+const CPU_S2 = "task-manager-cpu-s2";
 
 const ROWS: ResourceSessionRow[] = [
   {
@@ -111,6 +125,51 @@ function frameEntry(cpu: number, withProcesses = true): SessionResourceEntry {
   };
 }
 
+function frameForExecution(
+  executionId: string,
+  cpu: number,
+  processName: string,
+): SessionResourceEntry {
+  const entry = frameEntry(cpu);
+  return {
+    ...entry,
+    frame: {
+      ...entry.frame,
+      execution_id: executionId,
+      processes: entry.frame.processes?.map((process) => ({
+        ...process,
+        name: processName,
+        command: processName,
+      })),
+    },
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function updateFrameCpu(entry: SessionResourceEntry, cpu: number): SessionResourceEntry {
+  return {
+    ...entry,
+    receivedAt: Date.now(),
+    frame: { ...entry.frame, totals: { ...entry.frame.totals, cpu_cores: cpu } },
+  };
+}
+
+function setResourceFrames(
+  store: ReturnType<typeof useAppStoreApi>,
+  updates: Record<string, SessionResourceEntry>,
+) {
+  store.setState((state) => ({
+    system: { ...state.system, resources: { ...state.system.resources, ...updates } },
+  }));
+}
+
 function workload(overrides: Partial<WorkloadRunObservation> = {}): WorkloadRunObservation {
   return {
     session_id: "s1",
@@ -133,6 +192,7 @@ function workload(overrides: Partial<WorkloadRunObservation> = {}): WorkloadRunO
 }
 
 function makeInitialState(frames?: Record<string, SessionResourceEntry>, collectExecution = true) {
+  const secondFrame = frameEntry(0, false);
   return {
     system: {
       ...defaultSystemState.system,
@@ -144,7 +204,10 @@ function makeInitialState(frames?: Record<string, SessionResourceEntry>, collect
       },
       resources: frames ?? {
         s1: frameEntry(1.5),
-        s2: { ...frameEntry(0, false), frame: { ...frameEntry(0, false).frame, session_id: "s2" } },
+        s2: {
+          ...secondFrame,
+          frame: { ...secondFrame.frame, session_id: "s2", execution_id: "exec-2" },
+        },
       },
     },
   } satisfies Partial<AppState>;
@@ -169,17 +232,30 @@ function SeedWorkloads({ workloads }: { workloads: WorkloadRunObservation[] }) {
   return null;
 }
 
+function CaptureStore({
+  onStore,
+}: {
+  onStore?: (store: ReturnType<typeof useAppStoreApi>) => void;
+}) {
+  onStore?.(useAppStoreApi());
+  return null;
+}
+
 function Harness({
   initialTab = "tasks",
   initialSession = null,
+  open = true,
   onClose = vi.fn(),
+  onStore,
   workloads,
   frames,
   collectExecution = true,
 }: {
   initialTab?: TaskManagerTab;
   initialSession?: string | null;
+  open?: boolean;
   onClose?: () => void;
+  onStore?: (store: ReturnType<typeof useAppStoreApi>) => void;
   workloads?: WorkloadRunObservation[];
   frames?: Record<string, SessionResourceEntry>;
   collectExecution?: boolean;
@@ -188,9 +264,10 @@ function Harness({
   const [session, setSession] = useState<string | null>(initialSession);
   return (
     <StateProvider initialState={makeInitialState(frames, collectExecution)}>
+      <CaptureStore onStore={onStore} />
       <SeedWorkloads workloads={workloads ?? [workload()]} />
       <TaskManagerDialog
-        open
+        open={open}
         tab={tab}
         sessionId={session}
         onTabChange={setTab}
@@ -205,6 +282,7 @@ beforeEach(() => {
   mockClient.listResourceSessions.mockReset();
   mockClient.resources.acquire.mockClear();
   mockClient.onResourceDemandRejected.mockClear();
+  mockClient.resourceDemandRejectedListeners.clear();
   routerPush.mockClear();
   responsive.isMobile = false;
   useDockviewStore.setState({
@@ -212,7 +290,11 @@ beforeEach(() => {
   } as never);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  mockClient.resourceDemandRejectedListeners.clear();
+});
 
 // @covers AC-PLATFORM-RESOURCES-004.2, AC-PLATFORM-RESOURCES-004.3
 describe("TaskManagerDialog", () => {
@@ -223,14 +305,14 @@ describe("TaskManagerDialog", () => {
     expect(await screen.findByText(STORAGE)).toBeTruthy();
     expect(screen.queryByText(RUN_SUITE)).toBeNull();
     expect(screen.getByText("SSH build")).toBeTruthy();
-    expect(screen.getByTestId("task-manager-cpu-s1").textContent).toBe("1.5 cores");
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("1.5 cores");
     expect(screen.getByRole("columnheader", { name: /Task/ })).toBeTruthy();
     expect(screen.getByTestId("task-manager-idle-summary").textContent).toContain("1 idle task");
     expect(screen.queryByTestId(SEARCH_INPUT)).toBeNull();
     const hideIdle = screen.getByRole("switch", { name: "Hide idle" });
     expect(hideIdle.getAttribute("aria-checked")).toBe("true");
 
-    fireEvent.click(screen.getByTestId("task-manager-search-button"));
+    fireEvent.click(screen.getByTestId(SEARCH_BUTTON));
     fireEvent.change(screen.getByTestId(SEARCH_INPUT), { target: { value: "SSH" } });
     expect(screen.getByText(STORAGE)).toBeTruthy();
     expect(screen.queryByText(RUN_SUITE)).toBeNull();
@@ -251,7 +333,7 @@ describe("TaskManagerDialog", () => {
     await screen.findByText(STORAGE);
 
     fireEvent.click(screen.getByRole("button", { name: /Storage tests/ }));
-    expect(screen.getByTestId("task-manager-detail-s1")).toBeTruthy();
+    expect(screen.getByTestId(DETAIL_S1)).toBeTruthy();
     await waitFor(() =>
       expect(mockClient.resources.acquire).toHaveBeenCalledWith({
         sessionId: "s1",
@@ -281,7 +363,7 @@ describe("TaskManagerDialog", () => {
     render(<Harness frames={{ s1: frameEntryWithProcesses(processes) }} />);
     await screen.findByText(STORAGE);
     fireEvent.click(screen.getByRole("button", { name: /Storage tests/ }));
-    const detail = screen.getByTestId("task-manager-detail-s1");
+    const detail = screen.getByTestId(DETAIL_S1);
     expect(within(detail).getByText("proc-0")).toBeTruthy();
     expect(within(detail).getByText("agent")).toBeTruthy();
     expect(within(detail).getByText("proc-0 --run")).toBeTruthy();
@@ -295,14 +377,14 @@ describe("TaskManagerDialog", () => {
     mockClient.listResourceSessions.mockResolvedValue({ sessions: ROWS });
     render(<Harness />);
     await screen.findByText(STORAGE);
-    fireEvent.click(screen.getByTestId("task-manager-search-button"));
+    fireEvent.click(screen.getByTestId(SEARCH_BUTTON));
     const input = screen.getByTestId(SEARCH_INPUT);
     fireEvent.change(input, { target: { value: "go" } });
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByTestId(SEARCH_INPUT)).toBeNull();
     expect(screen.getByTestId("task-manager-dialog")).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId("task-manager-search-button"));
+    fireEvent.click(screen.getByTestId(SEARCH_BUTTON));
     fireEvent.blur(screen.getByTestId(SEARCH_INPUT));
     expect(screen.queryByTestId(SEARCH_INPUT)).toBeNull();
     expect(screen.getByTestId("task-manager-dialog")).toBeTruthy();
@@ -322,6 +404,440 @@ describe("TaskManagerDialog", () => {
     const totals = machineTotals(ROWS, makeInitialState().system.resources);
     expect(totals.map((group) => group.key)).toEqual(["remote:SSH build", "host"]);
     expect(totals.find((group) => group.key === "host")?.cpuTotal).toBe(4);
+  });
+
+  // @covers AC-PLATFORM-RESOURCES-001.7
+  it("publishes staggered readings together on a fixed two-second interval", async () => {
+    vi.useFakeTimers();
+    mockClient.listResourceSessions.mockResolvedValue({ sessions: ROWS });
+    const initialFrames = makeInitialState().system.resources;
+    const secondFrame = updateFrameCpu(initialFrames.s2, 0.5);
+    initialFrames.s2 = {
+      ...secondFrame,
+      frame: { ...secondFrame.frame, session_id: "s2", execution_id: "exec-2" },
+    };
+    let store: ReturnType<typeof useAppStoreApi> | null = null;
+    const captureStore = (value: ReturnType<typeof useAppStoreApi>) => {
+      store = value;
+    };
+    render(<Harness frames={initialFrames} onStore={captureStore} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const getStore = () => {
+      if (!store) throw new Error(STORE_CAPTURE_ERROR);
+      return store;
+    };
+    const orderedRows = () =>
+      screen.getAllByTestId(/task-manager-row-/).map((row) => row.getAttribute("data-testid"));
+    expect(orderedRows()).toEqual([ROW_S1, ROW_S2]);
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("1.5 cores");
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("0.5 cores");
+
+    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), { s1: updateFrameCpu(current.s1, 0.25) });
+    });
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("1.5 cores");
+
+    act(() => vi.advanceTimersByTime(1_000));
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), { s2: updateFrameCpu(current.s2, 2.5) });
+    });
+    act(() => vi.advanceTimersByTime(499));
+    expect(orderedRows()).toEqual([ROW_S1, ROW_S2]);
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("1.5 cores");
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("0.5 cores");
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(orderedRows()).toEqual([ROW_S2, ROW_S1]);
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("0.25 cores");
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("2.5 cores");
+    expect(screen.getByTestId("task-manager-machine-footer").textContent).toContain(
+      "2.5 of 4 cores",
+    );
+
+    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), { s1: updateFrameCpu(current.s1, 3.25) });
+    });
+    act(() => vi.advanceTimersByTime(1_000));
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), { s2: updateFrameCpu(current.s2, 0.75) });
+    });
+    act(() => vi.advanceTimersByTime(499));
+    expect(orderedRows()).toEqual([ROW_S2, ROW_S1]);
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("0.25 cores");
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("2.5 cores");
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(orderedRows()).toEqual([ROW_S1, ROW_S2]);
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("3.25 cores");
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("0.75 cores");
+  });
+
+  // @covers AC-PLATFORM-RESOURCES-001.7
+  it("keeps the fixed batch boundary through an unchanged background page refresh", async () => {
+    vi.useFakeTimers();
+    mockClient.listResourceSessions
+      .mockResolvedValueOnce({ sessions: ROWS })
+      .mockResolvedValueOnce({ sessions: ROWS });
+    const initialFrames = makeInitialState().system.resources;
+    let store: ReturnType<typeof useAppStoreApi> | null = null;
+    render(
+      <Harness
+        frames={initialFrames}
+        onStore={(value) => {
+          store = value;
+        }}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const getStore = () => {
+      if (!store) throw new Error(STORE_CAPTURE_ERROR);
+      return store;
+    };
+
+    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), { s1: updateFrameCpu(current.s1, 0.25) });
+      setResourceFrames(getStore(), {
+        s2: {
+          ...current.s2,
+          frame: { ...current.s2.frame, execution_id: "exec-B" },
+        },
+      });
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockClient.listResourceSessions).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("1.5 cores");
+    act(() => vi.advanceTimersByTime(1_499));
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("1.5 cores");
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("0.25 cores");
+  });
+
+  // @covers AC-PLATFORM-RESOURCES-001.2, AC-PLATFORM-RESOURCES-001.7
+  it("sanitizes withdrawn process details on initial load and search", async () => {
+    vi.useFakeTimers();
+    mockClient.listResourceSessions.mockResolvedValue({ sessions: ROWS });
+    const initialFrames = makeInitialState().system.resources;
+    const initiallyUnavailable = frameForExecution("exec-1", 1, "initial-withdrawn-command");
+    initiallyUnavailable.frame.available = false;
+    initiallyUnavailable.frame.reason = "unavailable";
+    initialFrames.s1 = initiallyUnavailable;
+    render(<Harness frames={initialFrames} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole("switch", { name: "Hide idle" }));
+    fireEvent.click(screen.getByTestId(SEARCH_BUTTON));
+    fireEvent.change(screen.getByTestId(SEARCH_INPUT), {
+      target: { value: "initial-withdrawn-command" },
+    });
+    expect(screen.queryByTestId(ROW_S1)).toBeNull();
+    fireEvent.change(screen.getByTestId(SEARCH_INPUT), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Storage tests/ }));
+    expect(screen.getByTestId(DETAIL_S1).textContent).not.toContain("initial-withdrawn-command");
+  });
+
+  // @covers AC-PLATFORM-RESOURCES-001.2, AC-PLATFORM-RESOURCES-001.7
+  it("keeps withdrawn process details cleared through a full refresh", async () => {
+    vi.useFakeTimers();
+    mockClient.listResourceSessions.mockResolvedValue({ sessions: ROWS });
+    const initialFrames = makeInitialState().system.resources;
+    let store: ReturnType<typeof useAppStoreApi> | null = null;
+    render(
+      <Harness
+        frames={initialFrames}
+        onStore={(value) => {
+          store = value;
+        }}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const getStore = () => {
+      if (!store) throw new Error(STORE_CAPTURE_ERROR);
+      return store;
+    };
+
+    fireEvent.click(screen.getByRole("button", { name: /Storage tests/ }));
+    expect(screen.getByTestId(DETAIL_S1).textContent).toContain(COMMAND);
+    act(() => {
+      const withdrawn = frameForExecution("exec-1", 1, "withdrawn-command");
+      withdrawn.frame.available = false;
+      withdrawn.frame.reason = "unavailable";
+      setResourceFrames(getStore(), { s1: withdrawn });
+    });
+    expect(screen.getByTestId(DETAIL_S1).textContent).not.toContain("withdrawn-command");
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.getByTestId(DETAIL_S1).textContent).not.toContain("withdrawn-command");
+  });
+
+  // @covers AC-PLATFORM-RESOURCES-001.2, AC-PLATFORM-RESOURCES-001.7
+  it("clears invalid selections immediately and resumes with fresh readings", async () => {
+    vi.useFakeTimers();
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    const clearIntervalSpy = vi.spyOn(window, "clearInterval");
+    let accessibleSessions = ROWS;
+    mockClient.listResourceSessions.mockImplementation(async () => ({
+      sessions: accessibleSessions,
+    }));
+    const initialFrames = makeInitialState().system.resources;
+    const secondFrame = updateFrameCpu(initialFrames.s2, 0.5);
+    initialFrames.s2 = {
+      ...secondFrame,
+      frame: { ...secondFrame.frame, session_id: "s2", execution_id: "exec-2" },
+    };
+    let store: ReturnType<typeof useAppStoreApi> | null = null;
+    const captureStore = (value: ReturnType<typeof useAppStoreApi>) => {
+      store = value;
+    };
+    const { rerender } = render(
+      <Harness
+        initialTab="processes"
+        initialSession="s1"
+        frames={initialFrames}
+        onStore={captureStore}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId(PROCESS_7)).toBeTruthy();
+
+    const getStore = () => {
+      if (!store) throw new Error(STORE_CAPTURE_ERROR);
+      return store;
+    };
+    act(() => setResourceFrames(getStore(), { s1: frameEntry(1, false) }));
+    expect(screen.queryByTestId(PROCESS_7)).toBeNull();
+    act(() => setResourceFrames(getStore(), { s1: frameEntry(2) }));
+    expect(screen.queryByTestId(PROCESS_7)).toBeNull();
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.getByTestId(PROCESS_7)).toBeTruthy();
+
+    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), {
+        s1: {
+          ...current.s1,
+          frame: { ...current.s1.frame, execution_id: "replacement-execution" },
+        },
+      });
+    });
+    expect(screen.queryByTestId(PROCESS_7)).toBeNull();
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), {
+        s1: {
+          ...current.s1,
+          frame: {
+            ...current.s1.frame,
+            execution_id: "exec-1",
+            available: false,
+            reason: "unavailable",
+          },
+        },
+      });
+    });
+    expect(screen.getByText("Resources unavailable")).toBeTruthy();
+    expect(screen.getByTestId(SESSION_FOOTER).textContent).not.toContain("4 cores");
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.getByText("Resources unavailable")).toBeTruthy();
+
+    accessibleSessions = [ROWS[1]];
+    act(() => {
+      for (const listener of mockClient.resourceDemandRejectedListeners) listener();
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId(PROCESS_7)).toBeNull();
+
+    fireEvent.click(screen.getByTestId("task-manager-tab-tasks"));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId(ROW_S2)).toBeTruthy();
+    const activeInterval = setIntervalSpy.mock.results.at(-1)?.value;
+    expect(activeInterval).toBeDefined();
+
+    let visibility: DocumentVisibilityState = "visible";
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    visibility = "hidden";
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(clearIntervalSpy).toHaveBeenCalledWith(activeInterval);
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), { s2: updateFrameCpu(current.s2, 1.5) });
+      vi.advanceTimersByTime(2_500);
+    });
+
+    visibility = "visible";
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("1.5 cores");
+
+    const visibleInterval = setIntervalSpy.mock.results.at(-1)?.value;
+    expect(visibleInterval).toBeDefined();
+    rerender(<Harness open={false} onStore={captureStore} />);
+    expect(clearIntervalSpy).toHaveBeenCalledWith(visibleInterval);
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), { s2: updateFrameCpu(current.s2, 2.25) });
+      vi.advanceTimersByTime(2_500);
+    });
+    act(() => {
+      const current = getStore().getState().system.resources;
+      setResourceFrames(getStore(), { s2: updateFrameCpu(current.s2, 2.25) });
+    });
+    rerender(<Harness open onStore={captureStore} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("2.25 cores");
+    act(() => vi.advanceTimersByTime(11_999));
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("2.25 cores");
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByTestId(CPU_S2).textContent).toBe("-");
+  });
+
+  // @covers AC-PLATFORM-RESOURCES-001.2, AC-PLATFORM-RESOURCES-001.7
+  it("refreshes the authorized page after execution changes without switching tabs", async () => {
+    vi.useFakeTimers();
+    const firstMismatch = deferred<{ sessions: ResourceSessionRow[] }>();
+    const coalescedMismatch = deferred<{ sessions: ResourceSessionRow[] }>();
+    const replacementRow = { ...ROWS[0], execution_id: "exec-3" };
+    const staleRow = { ...ROWS[0], task_title: "Stale response" };
+    mockClient.listResourceSessions
+      .mockResolvedValueOnce({ sessions: [ROWS[0]] })
+      .mockImplementationOnce(() => firstMismatch.promise)
+      .mockResolvedValueOnce({ sessions: [ROWS[0]] })
+      .mockImplementationOnce(() => coalescedMismatch.promise)
+      .mockResolvedValueOnce({ sessions: [replacementRow] })
+      .mockResolvedValueOnce({ sessions: [replacementRow] });
+    let store: ReturnType<typeof useAppStoreApi> | null = null;
+    render(
+      <Harness
+        initialTab="processes"
+        initialSession="s1"
+        onStore={(value) => {
+          store = value;
+        }}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId(PROCESS_7)).toBeTruthy();
+
+    const getStore = () => {
+      if (!store) throw new Error(STORE_CAPTURE_ERROR);
+      return store;
+    };
+    act(() => setResourceFrames(getStore(), { s1: frameForExecution("exec-3", 2, "go-B1") }));
+    expect(screen.queryByTestId(PROCESS_7)).toBeNull();
+    expect(mockClient.listResourceSessions).toHaveBeenCalledTimes(2);
+
+    act(() => vi.advanceTimersByTime(1));
+    act(() => setResourceFrames(getStore(), { s1: frameForExecution("exec-3", 2.25, "go-B2") }));
+    expect(mockClient.listResourceSessions).toHaveBeenCalledTimes(2);
+
+    act(() => {
+      for (const listener of mockClient.resourceDemandRejectedListeners) listener();
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockClient.listResourceSessions).toHaveBeenCalledTimes(4);
+    firstMismatch.resolve({ sessions: [staleRow] });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText(STORAGE)).toBeTruthy();
+    expect(screen.queryByText("Stale response")).toBeNull();
+
+    coalescedMismatch.resolve({ sessions: [ROWS[0]] });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockClient.listResourceSessions).toHaveBeenCalledTimes(4);
+
+    act(() => vi.advanceTimersByTime(1));
+    act(() => setResourceFrames(getStore(), { s1: frameForExecution("exec-3", 2.5, "go-B") }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockClient.listResourceSessions).toHaveBeenCalledTimes(5);
+    expect(screen.getByTestId("task-manager-process-command-7").textContent).toContain("go-B");
+    expect(screen.getByTestId(SESSION_FOOTER).textContent).toContain("2.5");
+    expect(screen.getByTestId("task-manager-tab-processes").getAttribute("aria-selected")).toBe(
+      "true",
+    );
+
+    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      setResourceFrames(getStore(), { s1: frameForExecution("exec-1", 1, "go-A-stale") });
+    });
+    expect(screen.queryByTestId(PROCESS_7)).toBeNull();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockClient.listResourceSessions).toHaveBeenCalledTimes(6);
+    expect(screen.queryByText("go-A-stale")).toBeNull();
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.queryByText("go-A-stale")).toBeNull();
+
+    act(() => {
+      for (const listener of mockClient.resourceDemandRejectedListeners) listener();
+    });
+    expect(screen.getByText("Could not refresh tasks")).toBeTruthy();
+    expect(mockClient.listResourceSessions).toHaveBeenCalledTimes(6);
   });
 
   it("follows the selected session in Processes and only opens a current unique output", async () => {
@@ -579,10 +1095,10 @@ describe("TaskManagerDialog", () => {
     responsive.isMobile = true;
     mockClient.listResourceSessions.mockResolvedValue({ sessions: ROWS });
     render(<Harness />);
-    expect(await screen.findByTestId("task-manager-row-s1")).toBeTruthy();
+    expect(await screen.findByTestId(ROW_S1)).toBeTruthy();
     expect(screen.queryByRole("columnheader", { name: /Task/ })).toBeNull();
-    expect(screen.getByTestId("task-manager-cpu-s1").textContent).toBe("1.5 cores");
-    const card = within(screen.getByTestId("task-manager-row-s1"));
+    expect(screen.getByTestId(CPU_S1).textContent).toBe("1.5 cores");
+    const card = within(screen.getByTestId(ROW_S1));
     expect(card.getByText("CPU")).toBeTruthy();
     expect(card.getByText("RAM")).toBeTruthy();
     expect(card.getByText("Disk")).toBeTruthy();

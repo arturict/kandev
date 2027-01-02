@@ -1,5 +1,5 @@
 ---
-status: draft
+status: current
 system: platform
 requirements:
   - REQ-PLATFORM-RESOURCES-001
@@ -49,6 +49,8 @@ Return generation, task/session/execution IDs, observed time, interval, coverage
 One scheduler in internal/system/metrics owns all reads. The background rate is the Resource Metrics frequency (default 5 s, 1 to 300 s). It collects the host and each running session with a live execution that some user with access wants collected, asks for totals only, and never starts an executor. One pass shares a process table per agentctl process, runs at most four concurrent reads and skips a source whose previous read has not returned. A slow or unreachable executor cannot hold up others.
 
 Viewer demand raises the rate to 2 s, or the background rate if that is faster, for the named sources only. Demand is leased, replaced by generation, bounded by heartbeat expiry and released on close, hidden tab or disconnect. The last release returns the source to the background rate.
+
+For AC-PLATFORM-RESOURCES-001.7, TaskManagerDialog presents one shared snapshot of session readings to Tasks, sorting, totals, the picker, Processes and Performance. Initialize it from current valid store data on open, resume or view change. While open and visible, read the latest values every 2 s on one fixed timer independent of frame arrivals. Discard the timer and snapshot on hide or close. Immediately invalidate removed, unavailable, expired or mismatched entries and withdrawn details against live state. Keep user actions, permissions and workload actions live. Store ingestion, history and sampling continue independently.
 
 | Visible state | Rate |
 | --- | --- |

@@ -8,6 +8,11 @@ import {
 } from "../../helpers/app-status-bar-settings";
 import type { SystemMetricsGlobalSettings } from "../../../lib/types/system";
 import { createMetricsTask } from "./remote-03-metrics-helpers";
+import {
+  installTaskManagerSessionFixtures,
+  publishTaskManagerReadings,
+  type TaskManagerSessionFixture,
+} from "./task-manager-refresh-helpers";
 
 type SystemMetricsDisplay = {
   show_in_topbar?: boolean;
@@ -400,45 +405,69 @@ test.describe("Session resources and Task Manager", () => {
     testPage,
     apiClient,
     seedData,
+    prCapture,
   }) => {
     test.setTimeout(120_000);
     const first = await createMetricsTask(apiClient, seedData, "Picker alpha fixture");
     const second = await createMetricsTask(apiClient, seedData, "Picker beta fixture");
-    // The Task Manager samples selected sessions immediately; keep its live
-    // frames from replacing the deterministic process and chart fixture below.
-    await testPage.routeWebSocket(/\/ws(?:\?.*)?$/, (socket) => {
-      const server = socket.connectToServer();
-      server.onMessage((message) => {
-        if (typeof message !== "string") {
-          socket.send(message);
-          return;
-        }
-        const kept = message
-          .split("\n")
-          .filter((part) => {
-            if (!part.trim()) return true;
-            try {
-              const frame = JSON.parse(part) as {
-                action?: string;
-                payload?: { session_id?: string };
-              };
-              return !(
-                frame.action === "system.resources.updated" &&
-                frame.payload?.session_id === second.sessionId
-              );
-            } catch {
-              return true;
-            }
-          })
-          .join("\n");
-        if (kept.trim()) socket.send(kept);
-      });
-    });
+    const fixtures: TaskManagerSessionFixture[] = [
+      {
+        sessionId: first.sessionId,
+        taskId: first.taskId,
+        taskTitle: "Picker alpha fixture",
+        executionId: "exec-picker-alpha",
+      },
+      {
+        sessionId: second.sessionId,
+        taskId: second.taskId,
+        taskTitle: "Picker beta fixture",
+        executionId: "exec-picker-fixture",
+      },
+    ];
+    await installTaskManagerSessionFixtures(testPage, fixtures);
     await testPage.goto(`/t/${first.taskId}?sessionId=${first.sessionId}`);
     await expect(testPage.getByTestId("chat-input-area")).toBeVisible();
     await testPage.keyboard.press("Control+Shift+Escape");
     const dialog = testPage.getByTestId("task-manager-dialog");
     await expect(dialog).toBeVisible();
+    await showIdleTasks(dialog);
+    await expect(dialog.getByTestId(`task-manager-row-${first.sessionId}`)).toBeVisible();
+    await expect(dialog.getByTestId(`task-manager-row-${second.sessionId}`)).toBeVisible();
+    await publishTaskManagerReadings(testPage, [
+      { session: fixtures[0], cpuCores: 1.5 },
+      { session: fixtures[1], cpuCores: 0.5 },
+    ]);
+    await expect(dialog.getByTestId(`task-manager-cpu-${first.sessionId}`)).toHaveText("1.5 cores");
+    await expect(dialog.getByTestId(`task-manager-cpu-${second.sessionId}`)).toHaveText(
+      "0.5 cores",
+    );
+    const readOrder = () =>
+      dialog
+        .locator('[data-testid^="task-manager-row-"]')
+        .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
+    await expect
+      .poll(readOrder)
+      .toEqual([`task-manager-row-${first.sessionId}`, `task-manager-row-${second.sessionId}`]);
+    await publishTaskManagerReadings(testPage, [
+      { session: fixtures[0], cpuCores: 0.25 },
+      { session: fixtures[1], cpuCores: 2.5 },
+    ]);
+    await expect(dialog.getByTestId(`task-manager-cpu-${first.sessionId}`)).toHaveText(
+      "0.25 cores",
+    );
+    await expect(dialog.getByTestId(`task-manager-cpu-${second.sessionId}`)).toHaveText(
+      "2.5 cores",
+    );
+    await expect
+      .poll(readOrder)
+      .toEqual([`task-manager-row-${second.sessionId}`, `task-manager-row-${first.sessionId}`]);
+    await expect(dialog.getByTestId("task-manager-machine-footer")).toContainText(
+      "2.75 of 4 cores",
+    );
+    await prCapture.screenshot("task-manager-batched-refresh-desktop", {
+      caption: "Task Manager updates session readings together and keeps rows sorted by CPU use.",
+      locator: dialog,
+    });
     await dialog.getByRole("tab", { name: "Processes" }).click();
     await expect(dialog.getByRole("tab", { name: "Processes" })).toHaveAttribute(
       "aria-selected",

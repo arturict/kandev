@@ -8,6 +8,11 @@ import {
 } from "../../helpers/app-status-bar-settings";
 import type { SystemMetricsGlobalSettings } from "../../../lib/types/system";
 import { createMetricsTask } from "./remote-03-metrics-helpers";
+import {
+  installTaskManagerSessionFixtures,
+  publishTaskManagerReadings,
+  type TaskManagerSessionFixture,
+} from "./task-manager-refresh-helpers";
 
 type SystemMetricsDisplay = {
   show_in_topbar?: boolean;
@@ -84,8 +89,26 @@ test.describe("Mobile session resources and Task Manager", () => {
     testPage,
     apiClient,
     seedData,
+    prCapture,
   }) => {
+    test.setTimeout(120_000);
     const task = await createMetricsTask(apiClient, seedData, "Mobile Task Manager fixture");
+    const second = await createMetricsTask(apiClient, seedData, "Mobile second session fixture");
+    const fixtures: TaskManagerSessionFixture[] = [
+      {
+        sessionId: task.sessionId,
+        taskId: task.taskId,
+        taskTitle: "Mobile Task Manager fixture",
+        executionId: "exec-mobile-alpha",
+      },
+      {
+        sessionId: second.sessionId,
+        taskId: second.taskId,
+        taskTitle: "Mobile second session fixture",
+        executionId: "exec-mobile-beta",
+      },
+    ];
+    await installTaskManagerSessionFixtures(testPage, fixtures);
     await testPage.goto("/");
     await expect(testPage.getByText("Mobile Task Manager fixture").first()).toBeVisible({
       timeout: 15_000,
@@ -108,7 +131,42 @@ test.describe("Mobile session resources and Task Manager", () => {
     await expect(dialog.getByTestId(`task-manager-row-${task.sessionId}`)).toBeVisible({
       timeout: 15_000,
     });
+    await expect(dialog.getByTestId(`task-manager-row-${second.sessionId}`)).toBeVisible();
     await expectTaskManagerCellsInsideDialog(dialog, task.sessionId);
+    await publishTaskManagerReadings(testPage, [
+      { session: fixtures[0], cpuCores: 1.5 },
+      { session: fixtures[1], cpuCores: 0.5 },
+    ]);
+    await expect(dialog.getByTestId(`task-manager-cpu-${task.sessionId}`)).toHaveText("1.5 cores");
+    await expect(dialog.getByTestId(`task-manager-cpu-${second.sessionId}`)).toHaveText(
+      "0.5 cores",
+    );
+    const readOrder = () =>
+      dialog
+        .locator('[data-testid^="task-manager-row-"]')
+        .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
+    await expect
+      .poll(readOrder)
+      .toEqual([`task-manager-row-${task.sessionId}`, `task-manager-row-${second.sessionId}`]);
+    await publishTaskManagerReadings(testPage, [
+      { session: fixtures[0], cpuCores: 0.25 },
+      { session: fixtures[1], cpuCores: 2.5 },
+    ]);
+    await expect(dialog.getByTestId(`task-manager-cpu-${task.sessionId}`)).toHaveText("0.25 cores");
+    await expect(dialog.getByTestId(`task-manager-cpu-${second.sessionId}`)).toHaveText(
+      "2.5 cores",
+    );
+    await expect
+      .poll(readOrder)
+      .toEqual([`task-manager-row-${second.sessionId}`, `task-manager-row-${task.sessionId}`]);
+    await expect(dialog.getByTestId("task-manager-machine-footer")).toContainText(
+      "2.75 of 4 cores",
+    );
+    await prCapture.screenshot("task-manager-batched-refresh-phone", {
+      caption:
+        "On phone, Task Manager updates session readings together and keeps rows sorted by CPU use.",
+      locator: dialog,
+    });
     await assertNoDocumentHorizontalOverflow(testPage);
 
     await dialog.getByRole("tab", { name: "Processes" }).tap();
@@ -127,9 +185,20 @@ test.describe("Mobile session resources and Task Manager", () => {
     const pickerContent = testPage.getByTestId("task-manager-session-picker-content");
     await expect(pickerContent).toBeVisible();
     await expect(pickerContent.getByPlaceholder("Search sessions")).toBeVisible();
+    await expect(
+      pickerContent.getByTestId(`task-manager-session-option-${second.sessionId}`),
+    ).toBeVisible();
     await testPage.keyboard.press("Escape");
     await expect(pickerContent).toHaveCount(0);
     await expect(dialog).toBeVisible();
+
+    await picker.tap();
+    await testPage
+      .getByTestId("task-manager-session-picker-content")
+      .getByTestId(`task-manager-session-option-${second.sessionId}`)
+      .tap();
+    await expect(picker).toContainText("Mobile second session fixture");
+    await expect(dialog.getByTestId("task-manager-session-footer")).toContainText("2.5 of 4 cores");
 
     await dialog.getByRole("tab", { name: "Performance" }).tap();
     const range = dialog.getByTestId("task-manager-window-control");

@@ -28,6 +28,7 @@ import type { WorkloadRunObservation } from "@/lib/types/background-work";
 import { cn } from "@/lib/utils";
 import { TaskManagerBody } from "./task-manager-body";
 import { SelectedSessionFooter, TaskManagerFooter } from "./task-manager-footer";
+import { useTaskManagerFrames } from "./use-task-manager-frames";
 import {
   PerformanceWindowControl,
   SessionPicker,
@@ -469,7 +470,6 @@ export function TaskManagerDialog({
   onClose: () => void;
 }) {
   const visible = useDocumentVisible();
-  const frames = useAppStore((state) => state.system.resources);
   const workloads = useAppStore((state) => state.backgroundWork.workloadsBySessionId);
   const {
     expandedSessionId,
@@ -486,7 +486,7 @@ export function TaskManagerDialog({
     setPickerOpen,
     collapseSearch,
   } = useTaskManagerControls(open);
-  const { sessions, loading, error, retry } = useResourceDemand({
+  const { sessions, loading, error, retry, refreshForExecutionMismatch } = useResourceDemand({
     open,
     visible,
     tab,
@@ -495,6 +495,7 @@ export function TaskManagerDialog({
     query,
     onSelectionInvalid: () => onSessionChange(null),
   });
+  const frames = useTaskManagerFrames(open, visible, sessions, refreshForExecutionMismatch);
   useEffect(() => {
     if (!open || tab === "tasks" || sessionId || sessions.length === 0) return;
     onSessionChange(sessions[0].session_id);

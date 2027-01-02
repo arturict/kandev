@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 system: platform
 created: 2026-12-29
 owners:
@@ -26,6 +26,7 @@ A developer waiting for a build needs to see whether it is doing work, which com
 - **AC-PLATFORM-RESOURCES-001.4:** While Kandev runs it shall collect the host, and every running session as AC-PLATFORM-RESOURCES-001.6 allows, at the configured frequency, local and remote, whether or not anyone is viewing. Hovering, keyboard focus or opening details for a session or the machine, and an open Task Manager, shall temporarily raise the frequency for what they show and restore it when they close or the tab is hidden. Visibility preferences change only what a user sees.
 - **AC-PLATFORM-RESOURCES-001.6:** Each user shall have a Measure all running sessions setting, on by default. On, the running sessions that user can access are collected at the configured frequency. Off, a session is collected for that user only while its task is focused or a view inspects it, and history has gaps elsewhere. A session stays collected in the background while any user with access has the setting on. The host is not affected.
 - **AC-PLATFORM-RESOURCES-001.5:** Opening Tasks shall raise the frequency for accessible running sessions on the visible page. Processes and Performance shall replace that with the selected session or machine. Closing shall restore the previous frequency without changing saved settings. Disabled remote status readings shall remain disabled throughout.
+- **AC-PLATFORM-RESOURCES-001.7:** On desktop and phone, show available readings immediately when Task Manager opens or changes view. While visible, refresh routine readings together every two seconds using the latest available values, even when sessions report at different times. Keep controls responsive and clear invalid readings immediately as required by AC-PLATFORM-RESOURCES-001.2. Stop refreshing when hidden or closed and resume with current valid readings.
 
 ### REQ-PLATFORM-RESOURCES-002: Recent activity
 
