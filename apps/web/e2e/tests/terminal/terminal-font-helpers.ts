@@ -18,7 +18,7 @@ export async function watchTerminalFonts(page: Page) {
   const resizeFrames: { cols: number; rows: number }[] = [];
   page.on("request", (request) => {
     const font = TERMINAL_FONT.exec(request.url())?.[1];
-    if (font) requested.push(font);
+    if (font && !requested.includes(font)) requested.push(font);
   });
   page.on("websocket", (socket) => {
     if (!new URL(socket.url()).pathname.startsWith("/terminal/")) return;

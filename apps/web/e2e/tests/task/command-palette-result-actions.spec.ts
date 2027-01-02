@@ -254,13 +254,16 @@ test("dismisses outside and hands off rename and archive to the same result", as
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(opener).toBeFocused();
   await open("Renamed result");
-  const archiveEndpoint = "**/api/v1/tasks/" + target.task_id + "/archive*";
+  const archiveEndpoint = (url: URL) => url.pathname === `/api/v1/tasks/${target.task_id}/archive`;
   await page.route(
     archiveEndpoint,
     (route) => route.fulfill({ status: 400, json: { error: "Rejected archive" } }),
     { times: 1 },
   );
-  const failure = page.waitForResponse(archiveEndpoint);
+  const failure = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" && archiveEndpoint(new URL(response.url())),
+  );
   await menu.getByText("Archive", { exact: true }).click();
   await page
     .getByRole("alertdialog")
