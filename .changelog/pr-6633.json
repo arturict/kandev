@@ -1,0 +1,4 @@
+{
+  "schemaVersion": 2,
+  "summary": "Rebase and Pull with rebase now also abort and list the files when a conflict comes from a deleted or renamed file, instead of leaving the worktree in an unfinished rebase."
+}
