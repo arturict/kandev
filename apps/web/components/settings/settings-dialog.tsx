@@ -7,6 +7,7 @@ import {
   type FormEventHandler,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { IconLoader2, IconX } from "@tabler/icons-react";
@@ -60,6 +61,8 @@ export type SettingsDialogProps = {
   bodyTestId?: string;
   /** Extra classes for the scrolling body surface. */
   bodyClassName?: string;
+  /** Hosts desktop popovers outside the scrolling body while retaining modal focus. */
+  popoverContainerRef?: Ref<HTMLDivElement>;
   /** Keeps the dialog surface while letting the footer own the only Close action. */
   hideCloseButton?: boolean;
   /** Disables the header close control while a mutation is in flight. */
@@ -233,6 +236,7 @@ export function SettingsDialog({
   contentTestId,
   bodyTestId,
   bodyClassName,
+  popoverContainerRef,
   hideCloseButton,
   disableClose,
   getReturnFocus,
@@ -296,10 +300,11 @@ export function SettingsDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
+        ref={popoverContainerRef}
         showCloseButton={false}
         onOpenAutoFocus={handleOpenAutoFocus}
         onCloseAutoFocus={handleCloseAutoFocus}
-        className={`grid max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-0 overflow-clip p-0 ${widthClass}`}
+        className={`grid max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-0 ${popoverContainerRef ? "overflow-visible" : "overflow-clip"} p-0 ${widthClass}`}
         onKeyDown={onSurfaceKeyDown}
         enterConfirms={enterConfirms}
         {...contentProps}

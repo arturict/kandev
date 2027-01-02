@@ -121,6 +121,7 @@ test("renders contained timings in the phone restart dialog and startup page", a
   await expect(timings).toContainText("82 milliseconds");
   await expect(timings).toContainText("Timing incomplete");
   expect(await timings.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await waitForFiniteAnimations(dialog);
   const bounds = await dialog.boundingBox();
   const viewport = testPage.viewportSize()!;
   expect(bounds!.x).toBeGreaterThanOrEqual(0);

@@ -54,10 +54,6 @@ function OpenAddRemoteRepositoryDialog({
   const accessibleRepos = useRemoteRepositories(workspaceId);
   const { branches, rowBranches, prInfo, resolutionError, resolving, retryResolution } =
     useRemoteRowResolution(workspaceId, row, setRow);
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen && submitting) return;
-    onOpenChange(nextOpen);
-  };
   const handleURLChange = useCallback<Parameters<typeof RemoteRepoChip>[0]["onURLChange"]>(
     (url, source, metadata) => {
       setError(null);
@@ -95,10 +91,13 @@ function OpenAddRemoteRepositoryDialog({
   return (
     <SettingsDialog
       open={open}
-      onOpenChange={handleOpenChange}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen || !submitting) onOpenChange(nextOpen);
+      }}
       title={t("workspaces:addRemoteRepository")}
       description={t("workspaces:addRemoteRepositoryDescription")}
       contentTestId="add-remote-repository-dialog"
+      popoverContainerRef={setPopoverContainer}
       onSubmit={(event) => {
         event.preventDefault();
         void handleConfirm();
@@ -119,8 +118,8 @@ function OpenAddRemoteRepositoryDialog({
         </>
       }
     >
-      <div ref={setPopoverContainer} className="space-y-3">
-        <TaskCreateDialogPopoverContainerProvider container={popoverContainer}>
+      <TaskCreateDialogPopoverContainerProvider container={popoverContainer}>
+        <div className="space-y-3">
           <RemoteRepoChip
             workspaceId={workspaceId}
             row={row}
@@ -135,8 +134,8 @@ function OpenAddRemoteRepositoryDialog({
             onRemove={() => setRow(EMPTY_ROW)}
           />
           <RegistrationStatus error={error} submitting={submitting} />
-        </TaskCreateDialogPopoverContainerProvider>
-      </div>
+        </div>
+      </TaskCreateDialogPopoverContainerProvider>
     </SettingsDialog>
   );
 }

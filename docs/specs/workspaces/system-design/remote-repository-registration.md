@@ -210,12 +210,13 @@ sheet below 640px; items carry 44px coarse-pointer minimum height. The dialog
 reuses `RemoteRepoChip`, whose picker and branch pill already carry the phone
 sizing used by the New Task remote row picker.
 
-On desktop, `AddRemoteRepositoryDialog` passes its mounted `DialogContent`
-element through `TaskCreateDialogPopoverContainerProvider` around the form.
-This keeps the repository popover inside the modal scroll boundary while the
-background remains locked. `RemoteRepoPill` bounds the popover by the space
-Radix reports on the chosen side. The panel can shrink so that `PickerList`
-scrolls while search and any provider tabs remain visible. Arrow navigation
+On desktop, `AddRemoteRepositoryDialog` passes the mounted `SettingsDialog`
+surface through `TaskCreateDialogPopoverContainerProvider`. The repository
+and branch popovers stay in the modal focus scope, outside the scrolling body.
+The surface allows these popovers to extend past the dialog edges while
+the background remains locked. `RemoteRepoPill` bounds the popover by the
+space Radix reports on the chosen side. The panel can shrink so that
+`PickerList` scrolls while search and any provider tabs remain visible. Arrow navigation
 uses native focus scrolling. The results viewport and keyboard navigation are shared with the
 [mixed Add picker](../../tasks/system-design/mixed-repository-selection.md#picker).
 Touch selection keeps the existing
