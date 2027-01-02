@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>UI-01 Terminal search with Match case on</title>
+<style>
+  body { margin: 0; padding: 28px; background: #101113; color: #eee; font: 15px system-ui; }
+  h1 { font-size: 19px; margin: 0 0 24px; }
+  main { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  section { min-width: 0; }
+  h2 { font-size: 14px; color: #b8bac0; }
+  article { border: 1px solid #31333a; border-radius: 6px; padding: 10px; background: #17181b; }
+  .bar { width: fit-content; margin-left: auto; display: flex; align-items: center; gap: 5px;
+         padding: 4px; background: #18191c; border: 1px solid #373941; border-radius: 5px; }
+  input, button { background: transparent; color: inherit; border: 1px solid #373941;
+                  border-radius: 4px; padding: 5px; }
+  button[aria-pressed=true] { background: #393b42; }
+  output { width: 52px; text-align: center; font-size: 11px; color: #babcc4; }
+  pre { margin: 16px 3px 4px; font-size: 13px; line-height: 1.6; }
+  mark { color: #151515; background: #facc15; }
+</style>
+<h1>UI-01 · Desktop task terminal · Match case on</h1>
+<main>
+  <section><h2>Before</h2><article>
+    <div class="bar"><input aria-label="Search" value="HELLO" readonly><output>0 / 11</output>
+      <button aria-pressed="true" aria-label="Match case">Aa</button><button aria-label="Regular expression">.*</button>
+      <button aria-label="Previous">↑</button><button aria-label="Next">↓</button><button aria-label="Close">×</button></div>
+    <pre>$ for i in 1 2 3 4 5 6 7 8 9 10; do echo "<mark>hello</mark> world $i"; done
+<mark>hello</mark> world 1
+<mark>hello</mark> world 2</pre></article></section>
+  <section><h2>After</h2><article>
+    <div class="bar"><input aria-label="Search" value="HELLO" readonly><output>0 / 0</output>
+      <button aria-pressed="true" aria-label="Match case">Aa</button><button aria-label="Regular expression">.*</button>
+      <button aria-label="Previous">↑</button><button aria-label="Next">↓</button><button aria-label="Close">×</button></div>
+    <pre>$ for i in 1 2 3 4 5 6 7 8 9 10; do echo "hello world $i"; done
+hello world 1
+hello world 2</pre></article></section>
+</main>
+</html>

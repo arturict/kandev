@@ -1,8 +1,10 @@
+import type { ConversationSearchResponse } from "../../../lib/types/conversation-search";
 import { waitForHttp } from "../../helpers/causal-waits";
 import { waitForFiniteAnimations } from "../../helpers/pr-capture";
 import { test, expect } from "../../fixtures/test-base";
 
-// @covers AC-TASKS-CONVERSATION-SEARCH-001.1, AC-TASKS-CONVERSATION-SEARCH-001.3
+// @covers AC-TASKS-CONVERSATION-SEARCH-001.1 AC-TASKS-CONVERSATION-SEARCH-001.3
+// @covers AC-TASKS-CONVERSATION-SEARCH-002.1 AC-TASKS-CONVERSATION-SEARCH-002.4
 test("finds conversation text, opens its session, and removes edited text", async ({
   testPage,
   apiClient,
@@ -59,6 +61,15 @@ test("finds conversation text, opens its session, and removes edited text", asyn
   await palette.getByRole("combobox").fill("quartzneedle");
   const response = await searched;
   expect(response.ok()).toBe(true);
+  const { pathname, search } = new URL(response.url());
+  const readback = await apiClient.rawRequest("GET", pathname + search);
+  expect(readback.ok).toBe(true);
+  const result = (await readback.json()) as ConversationSearchResponse;
+  expect(["ready", "indexing"]).toContain(result.state);
+  expect(result.tasks.map(({ id }) => id)).not.toContain(task.id);
+  await expect(
+    palette.getByRole("status").filter({ hasText: "Searching conversations…" }),
+  ).toHaveCount(0);
   await expect(
     palette.getByRole("option").filter({ hasText: "Conversation destination" }),
   ).toHaveCount(0);

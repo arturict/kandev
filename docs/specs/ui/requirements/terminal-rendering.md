@@ -49,6 +49,15 @@ Kandev terminal surfaces must keep text readable when the application uses a lig
 - **AC-UI-TERMINAL-RENDERING-002.3:** When output that the panel has not shown is no longer retained, the panel shall clear and show the retained output, then continue with new output.
 - **AC-UI-TERMINAL-RENDERING-002.4:** When the panel switches to another process, it shall show only the output of that process.
 
+### REQ-UI-TERMINAL-RENDERING-003: Current terminal search results
+
+**Intent:** Terminal search results reflect the text and options shown in the search bar.
+
+#### Acceptance criteria
+
+- **AC-UI-TERMINAL-RENDERING-003.1:** Changing Match case or Regular expression shall recompute the match count and highlights for the current query, including when the query text stays the same.
+- **AC-UI-TERMINAL-RENDERING-003.2:** With zero matches for the current valid query, the search bar shall show `0 / 0` and clear stale highlights.
+
 ## Out of scope
 
 - User-defined terminal palettes.

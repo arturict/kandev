@@ -4,6 +4,7 @@ system: ui
 requirements:
   - REQ-UI-TERMINAL-RENDERING-001
   - REQ-UI-TERMINAL-RENDERING-002
+  - REQ-UI-TERMINAL-RENDERING-003
 ---
 
 # Terminal Rendering System Design
@@ -18,6 +19,7 @@ This design defines one theme contract for every xterm constructor in the web ap
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `REQ-UI-TERMINAL-RENDERING-001` | [Shared theme contract](#shared-theme-contract), [Live theme flow](#live-theme-flow), [Responsive behavior](#responsive-behavior), [Color values](#color-values), [Shared constructor](#shared-constructor) |
 | `REQ-UI-TERMINAL-RENDERING-002` | [Development-server output](#development-server-output)                                                                                                                                                     |
+| `REQ-UI-TERMINAL-RENDERING-003` | [Terminal search](#terminal-search) |
 
 ## Confirmed fault
 
@@ -64,7 +66,18 @@ what differs: theme, font, cursor, `disableStdin`, `convertEol`, and the link ha
 WebGL stays an opt-in of `use-passthrough-terminal.ts`. The factory opens no socket and
 installs no key handler.
 
-Search uses `@xterm/addon-search` 0.16, the version published for xterm 6.
+## Terminal search
+
+`useTerminalSearch` owns the query and options shared by the process-output and
+interactive terminal panels. Search uses `@xterm/addon-search` 0.16. Its forward
+search assigns the incoming options before checking whether the previous options
+changed, so a same-query option change can reuse old highlights and totals.
+
+Invalidate the addon's cached search and decorations when the options change.
+Run the current valid query through the existing forward search and publish the
+addon's result. Next and previous on unchanged options keep the current search,
+selection, and match traversal. Clearing the query and handling invalid regular
+expressions retain their existing use of the search bar.
 
 ## Development-server output
 

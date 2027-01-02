@@ -142,6 +142,11 @@ export function useTerminalSearch({
   }, [addon, query, hasError, buildOptions]);
 
   useEffect(() => {
+    // xterm can reuse the previous match total when only the options change.
+    addon?.clearDecorations();
+  }, [addon, caseSensitive, regex]);
+
+  useEffect(() => {
     if (!isOpen || !addon) return;
     if (!query) {
       addon.clearDecorations();

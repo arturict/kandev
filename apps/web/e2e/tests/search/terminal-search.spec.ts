@@ -64,7 +64,12 @@ test.describe("@search terminal panel search", () => {
     await prCapture.stopRecording({ caption: "Terminal search: incremental match highlighting" });
   });
 
-  test("T4 case sensitivity toggle affects matches", async ({ testPage, apiClient, seedData }) => {
+  test("T4 case sensitivity toggle affects matches", async ({
+    testPage,
+    apiClient,
+    seedData,
+    prCapture,
+  }) => {
     test.setTimeout(120_000);
     const { session } = await seedTask(testPage, apiClient, seedData, "terminal-search-case", {
       description: seedMessagesDescription(["idle"]),
@@ -86,6 +91,12 @@ test.describe("@search terminal panel search", () => {
         timeout: 8_000,
       })
       .toBe("0 / 0");
+    await prCapture.screenshot("terminal-search-match-case", {
+      caption: "Match case updates the terminal search to zero matches",
+      locator: panelSearchBar(testPage),
+    });
+    await panelSearchToggle(testPage, "Match case").click();
+    await expect(panelSearchMatchCounter(testPage)).toHaveText(/^[1-9]\d* \/ [1-9]\d*$/);
   });
 
   test("T5+T6 regex toggle: valid + invalid patterns", async ({
@@ -107,6 +118,11 @@ test.describe("@search terminal panel search", () => {
         timeout: 8_000,
       })
       .toMatch(/^[1-9]\d* \/ [1-9]\d*$/);
+
+    await panelSearchToggle(testPage, "Regular expression").click();
+    await expect(panelSearchMatchCounter(testPage)).toHaveText("0 / 0");
+    await panelSearchToggle(testPage, "Regular expression").click();
+    await expect(panelSearchMatchCounter(testPage)).toHaveText(/^[1-9]\d* \/ [1-9]\d*$/);
 
     // Invalid regex surfaces an error
     await panelSearchInput(testPage).fill("[unclosed");
