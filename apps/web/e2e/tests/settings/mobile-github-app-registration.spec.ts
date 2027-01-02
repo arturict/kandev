@@ -27,7 +27,7 @@ async function expectDrawerOwnsScrolling(drawer: Locator) {
     };
   });
   expect(state).not.toBeNull();
-  expect(state!.drawerOverflow).toBe("hidden");
+  expect(["hidden", "clip"]).toContain(state!.drawerOverflow);
   expect(state!.scrollOwnerOverflow).toBe("auto");
   expect(state!.internalScroll).toBe(true);
   expect(state!.internalScrollTop).toBeGreaterThan(0);

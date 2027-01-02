@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Settings regression repair previews</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 24px;
+        background: #f7f7f8;
+        color: #242428;
+        font:
+          15px system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      h2 {
+        font-size: 15px;
+      }
+      .comparison {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+      }
+      .panel {
+        position: relative;
+        background: white;
+        border: 1px solid #d6d6db;
+        border-radius: 12px;
+        padding: 18px;
+        width: 440px;
+      }
+      .phone {
+        width: 320px;
+      }
+      .header {
+        margin: 0 0 12px;
+      }
+      .label {
+        font-size: 13px;
+        color: #5e5e68;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .control {
+        border: 1px solid #d6d6db;
+        border-radius: 6px;
+        padding: 6px 10px;
+      }
+      .popover {
+        background: white;
+        width: 237px;
+        border: 1px solid #d6d6db;
+        border-radius: 8px;
+        box-shadow: 0 5px 16px #2222;
+        padding: 10px;
+        margin: 8px 0 0 auto;
+      }
+      .branch-results {
+        max-height: 126px;
+        overflow-y: scroll;
+        scrollbar-gutter: stable;
+      }
+      .branch-results p {
+        margin: 0;
+        padding: 8px 4px;
+      }
+      .phone-editor {
+        position: relative;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        height: 550px;
+        overflow: hidden;
+        padding-bottom: 0;
+      }
+      .phone-editor-body {
+        overflow-y: auto;
+        min-height: 0;
+      }
+      .phone-editor-body p {
+        margin-block: 18px;
+      }
+      .phone-editor .control {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+      .phone-editor footer {
+        border-top: 1px solid #d6d6db;
+        background: white;
+        padding: 10px 0 max(18px, env(safe-area-inset-bottom));
+      }
+      .phone-editor footer span {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+      .phone-picker {
+        position: absolute;
+        inset: auto 5px 5px;
+        z-index: 1;
+        border: 1px solid #d6d6db;
+        border-radius: 12px;
+        background: white;
+        box-shadow: 0 0 0 300px #14141755;
+        padding: 14px 12px max(18px, env(safe-area-inset-bottom));
+      }
+      .phone-picker .branch-results {
+        max-height: 156px;
+      }
+      .phone-picker .branch-results p {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .blocked .popover .row {
+        opacity: 0.48;
+      }
+      .terminal {
+        margin-top: 12px;
+        padding: 12px;
+        height: 118px;
+        background: #141417;
+        color: #dedee4;
+        border-radius: 8px;
+        font-family: monospace;
+      }
+      .command {
+        display: block;
+        min-width: 0;
+        border-radius: 6px;
+        padding: 8px;
+        background: #eeeef1;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .clipped {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      footer {
+        display: flex;
+        justify-content: end;
+        margin-top: 12px;
+      }
+      footer span {
+        background: #26262b;
+        color: white;
+        border-radius: 6px;
+        padding: 6px 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <section id="ui-01">
+      <h1>UI-01 · Workspace Settings → Repositories → Edit set · Desktop</h1>
+      <div class="comparison">
+        <article class="panel blocked">
+          <h2 class="header">Before · Overlay intercepts Refresh</h2>
+          <div class="row">
+            <strong>web</strong><span class="control">Task default ▾</span>
+          </div>
+          <div class="popover">
+            <div class="row">
+              <span class="control">Search branches…</span
+              ><span class="control" aria-label="Refresh branches">↻</span>
+            </div>
+            <p class="label">Branches</p>
+            <div
+              class="branch-results"
+              tabindex="0"
+              aria-label="Branch results"
+            >
+              <p>main <small class="label">local</small></p>
+              <p>origin/main <small class="label">origin</small></p>
+              <p>develop <small class="label">local</small></p>
+              <p>origin/develop <small class="label">origin</small></p>
+              <p>release/next <small class="label">local</small></p>
+            </div>
+          </div>
+          <footer><span>Save set</span></footer>
+        </article>
+        <article class="panel">
+          <h2 class="header">After · Refresh receives pointer input</h2>
+          <div class="row">
+            <strong>web</strong><span class="control">Task default ▾</span>
+          </div>
+          <div class="popover">
+            <div class="row">
+              <span class="control">Search branches…</span
+              ><span class="control" aria-label="Refresh branches">↻</span>
+            </div>
+            <p class="label">Branches</p>
+            <div
+              class="branch-results"
+              tabindex="0"
+              aria-label="Branch results"
+            >
+              <p>main <small class="label">local</small></p>
+              <p>origin/main <small class="label">origin</small></p>
+              <p>develop <small class="label">local</small></p>
+              <p>origin/develop <small class="label">origin</small></p>
+              <p>release/next <small class="label">local</small></p>
+            </div>
+          </div>
+          <footer><span>Save set</span></footer>
+        </article>
+      </div>
+    </section>
+    <section id="ui-02">
+      <h1>UI-02 · Agent Settings → MiniMax → Sign in · Phone</h1>
+      <div class="comparison">
+        <article class="panel phone">
+          <h2 class="header">Before · Command truncates</h2>
+          <code class="command clipped"
+            >$ mcode login --no-browser --region global</code
+          >
+          <div class="terminal">Starting sign-in…</div>
+          <footer><span>Done</span></footer>
+        </article>
+        <article class="panel phone">
+          <h2 class="header">After · Command wraps</h2>
+          <code class="command"
+            >$ mcode login --no-browser --region global</code
+          >
+          <div class="terminal">Starting sign-in…</div>
+          <footer><span>Done</span></footer>
+        </article>
+      </div>
+    </section>
+    <section id="ui-03">
+      <h1>UI-03 · Workspace Settings → Repositories → Edit set · Phone</h1>
+      <div class="comparison">
+        <article class="panel phone phone-editor">
+          <h2 class="header">Edit repository set</h2>
+          <div
+            class="phone-editor-body"
+            tabindex="0"
+            aria-label="Repository set editor body"
+          >
+            <p><strong>Name</strong><br />Release repositories</p>
+            <p><strong>Repositories</strong></p>
+            <p>web<br /><span class="control">Task default (main) ▾</span></p>
+            <p>backend<br /><span class="control">develop ▾</span></p>
+            <p>docs<br /><span class="control">Task default (main) ▾</span></p>
+            <p><span class="control">Add repository</span></p>
+          </div>
+          <footer><span>Save set</span></footer>
+        </article>
+        <article class="panel phone phone-editor">
+          <h2 class="header">Edit repository set</h2>
+          <div class="phone-editor-body">
+            <p><strong>Name</strong><br />Release repositories</p>
+            <p><strong>Repositories</strong></p>
+            <p>web<br /><span class="control">Task default (main) ▾</span></p>
+            <p>backend<br /><span class="control">develop ▾</span></p>
+            <p>docs<br /><span class="control">Task default (main) ▾</span></p>
+            <p><span class="control">Add repository</span></p>
+          </div>
+          <footer><span>Save set</span></footer>
+          <section class="phone-picker" aria-label="Base branch picker">
+            <h2 class="header">Task default (main)</h2>
+            <div class="row">
+              <span class="control">Search branches…</span
+              ><span class="control" aria-label="Refresh branches">↻</span>
+            </div>
+            <div
+              class="branch-results"
+              tabindex="0"
+              aria-label="Branch results"
+            >
+              <p>main <small class="label">local</small></p>
+              <p>origin/main <small class="label">origin</small></p>
+              <p>develop <small class="label">local</small></p>
+              <p>origin/develop <small class="label">origin</small></p>
+              <p>release/next <small class="label">local</small></p>
+            </div>
+          </section>
+        </article>
+      </div>
+    </section>
+    <script>
+      const view = new URLSearchParams(location.search).get("view");
+      if (view)
+        for (const section of document.querySelectorAll("body > section")) {
+          section.hidden = section.id !== view;
+        }
+    </script>
+  </body>
+</html>

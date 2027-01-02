@@ -65,6 +65,7 @@ export function PtyTerminalDialog({
   doneLabel,
   initialInput,
   command,
+  presentation,
 }: Props) {
   const { t } = useTranslation();
   const [state, setState] = useState<PtyTerminalState>({
@@ -91,6 +92,7 @@ export function PtyTerminalDialog({
     }
   };
   const cmdLine = command && command.length > 0 ? command.join(" ") : null;
+  const commandClass = presentation === "quick" ? "wrap-anywhere whitespace-pre-wrap" : "truncate";
   return (
     <SettingsDialog
       open={open}
@@ -128,7 +130,7 @@ export function PtyTerminalDialog({
             className="flex min-w-0 items-center gap-1 rounded-md bg-muted px-2 py-1.5 font-mono text-xs"
           >
             <span className="text-muted-foreground">$</span>
-            <code className="min-w-0 flex-1 truncate" title={cmdLine}>
+            <code className={`min-w-0 flex-1 ${commandClass}`} title={cmdLine}>
               {cmdLine}
             </code>
           </div>

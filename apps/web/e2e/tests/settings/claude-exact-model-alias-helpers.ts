@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { chooseUnavailableModel, openProfileRow } from "../../helpers/agent-profile-page";
 import type { ApiClient } from "../../helpers/api-client";
 import { assertNoDocumentHorizontalOverflow } from "../../helpers/layout-assertions";
 import { closeModelConfigSheetIfOpen } from "../../helpers/model-config-sheet";
@@ -61,14 +62,10 @@ export async function verifyClaudeExactModelAliasConflict(
     await page.goto(`/settings/agents/${agent.name}/profiles/${profile.id}`);
     const modelSelector = page.getByRole("button", { name: "Profile start model settings" });
     await expect(modelSelector).toBeVisible({ timeout: 15_000 });
-    const fallbackSettings = page.getByTestId("profile-fallback-settings-trigger");
-    await fallbackSettings.click();
-
-    const exactSwitch = page.getByRole("switch", { name: "Require exact model" });
-    await expect(exactSwitch).toHaveAttribute("data-state", "unchecked");
-    if (mobile) await exactSwitch.tap();
-    else await exactSwitch.click();
-    await expect(exactSwitch).toHaveAttribute("data-state", "checked");
+    const unavailableChoice = page.getByTestId("profile-unavailable-choice");
+    await expect(unavailableChoice).not.toContainText("Stop with an error");
+    await chooseUnavailableModel(page, "Stop with an error", { touch: mobile });
+    await openProfileRow(page, "profile-env-vars-row", { touch: mobile });
 
     const envVarValue = page.getByTestId("env-var-row-0").locator("input").nth(1);
     await expect(envVarValue).toBeEnabled();
@@ -104,7 +101,7 @@ export async function verifyClaudeExactModelAliasConflict(
       expect(toastBounds!.x).toBeGreaterThanOrEqual(0);
       expect(toastBounds!.x + toastBounds!.width).toBeLessThanOrEqual(viewport.width);
     }
-    await expect(exactSwitch).toHaveAttribute("data-state", "checked");
+    await expect(unavailableChoice).toContainText("Stop with an error");
     await expect(modelSelector).toBeEnabled();
     await expect(envVarValue).toBeEnabled();
     await expect
@@ -139,12 +136,7 @@ export async function verifyClaudeExactModelAliasConflict(
 
     await page.reload();
     await expect(modelSelector).toContainText(FULL_MODEL_ID);
-    await expect(fallbackSettings).toBeVisible();
-    await fallbackSettings.click();
-    await expect(page.getByRole("switch", { name: "Require exact model" })).toHaveAttribute(
-      "data-state",
-      "checked",
-    );
+    await expect(unavailableChoice).toContainText("Stop with an error");
     await expect
       .poll(() => apiClient.getAgentProfile(profile.id))
       .toMatchObject({ model: FULL_MODEL_ID, requireExactModel: true });

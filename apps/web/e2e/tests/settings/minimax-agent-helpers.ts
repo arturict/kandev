@@ -86,13 +86,14 @@ export async function exerciseMiniMaxSetup({
     await expect(choice).toBeVisible();
     if (info.project.name === "chromium") {
       const desktopSize = page.viewportSize()!;
+      const regionDialog = page.getByTestId("minimax-login-region-drawer");
       await page.setViewportSize({ width: 390, height: 844 });
-      await expect(page.getByTestId("minimax-login-region-drawer")).toBeVisible();
+      await expect(regionDialog).toHaveAttribute("data-slot", "drawer-content");
       await expect
         .poll(async () => (await choice.boundingBox())!.height)
         .toBeGreaterThanOrEqual(44);
       await page.setViewportSize(desktopSize);
-      await expect(page.getByTestId("minimax-login-region-drawer")).not.toBeVisible();
+      await expect(regionDialog).toHaveAttribute("data-slot", "dialog-content");
       await expect(choice).toBeVisible();
     }
     if (info.project.name === "mobile-chrome") {
@@ -187,7 +188,8 @@ export async function exerciseMiniMaxSetup({
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width + 1);
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height + 1);
     await capture.screenshot("login", {
-      caption: "MiniMax subscription login for the selected account region",
+      caption: "Wrapped MiniMax login command for the selected account region",
+      locator: page.getByTestId("agent-login-command"),
     });
     await exerciseConflictingLogin({ page, api, info, region: nativeRegion, original: login });
     const done = page.getByRole("button", { name: "Done", exact: true });
@@ -233,9 +235,9 @@ export async function exerciseMiniMaxSetup({
       await expect(
         page.getByRole("option", { name: "MiniMax-M2.7-highspeed", exact: true }),
       ).not.toBeVisible();
-      const save = page.getByRole("button", { name: /^Save( changes)?$/i }).first();
-      await expect(save).toBeEnabled();
-      await activate(save);
+      const saveBar = page.getByTestId("settings-floating-save");
+      await expect(saveBar.getByText("Loading model options…", { exact: true })).toBeHidden();
+      await activate(saveBar.getByRole("button", { name: "Save changes", exact: true }));
       await expect
         .poll(async () => (await api.getAgentProfile(profile.id)).model)
         .toBe("m:minimax:MiniMax-M2.7-highspeed:v:thinking");

@@ -75,9 +75,10 @@ async function verifyViewerDefaultsAreReadOnly(setup: SharedSetup) {
   const page = await openSettingsPage(setup.viewer, `/settings/workspaces/${setup.workspaceId}`);
   try {
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
-    for (const label of ["Default Executor", "Default Agent Profile"]) {
-      await expect(page.getByRole("combobox", { name: label, exact: true })).toBeDisabled();
-    }
+    await expect(
+      page.getByRole("combobox", { name: "Default Executor", exact: true }),
+    ).toBeDisabled();
+    await expect(page.getByTestId("workspace-default-agent-profile-picker")).toBeDisabled();
   } finally {
     await page.close();
   }

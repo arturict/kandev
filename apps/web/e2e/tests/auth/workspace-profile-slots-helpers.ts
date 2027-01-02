@@ -1,6 +1,7 @@
 import type { Automation } from "../../../lib/types/automation";
 import { adoptionWS as authenticatedWS } from "../../helpers/workspace-adoption";
 import { expect, type Page } from "@playwright/test";
+import { openProfileRow } from "../../helpers/agent-profile-page";
 import { backendFixture as test } from "../../fixtures/backend";
 import { assertNoDocumentHorizontalOverflow } from "../../helpers/layout-assertions";
 import { runAxeScan, summarizeAxeViolations } from "../../helpers/axe";
@@ -374,12 +375,14 @@ export function registerWorkspaceProfileSlotTests(mobile: boolean) {
       watchWs(page);
       if (mobile) await page.setViewportSize({ width: 320, height: 740 });
       await page.goto(`/settings/agents/${agent.name}/profiles/${profile.id}`);
+      await openProfileRow(page, "profile-env-vars-row", { touch: mobile });
       const row = page.getByTestId("env-var-row-0");
       await clickOrTap(row.getByRole("combobox", { name: "Mode", exact: true }), mobile);
       await clickOrTap(
         page.getByRole("option", { name: "Workspace-provided", exact: true }),
         mobile,
       );
+      await openProfileRow(page, "profile-provider-row", { touch: mobile });
       await clickOrTap(page.getByTestId("provider-kind-select"), mobile);
       await clickOrTap(page.getByRole("option", { name: /OpenAI-compatible provider/i }), mobile);
       await page.getByTestId("provider-base-url-input").fill("https://provider.example.invalid/v1");
@@ -400,6 +403,8 @@ export function registerWorkspaceProfileSlotTests(mobile: boolean) {
       expect(providerSlot).toBeTruthy();
       expect(originalSlot).toBeTruthy();
       await page.reload();
+      await openProfileRow(page, "profile-env-vars-row", { touch: mobile });
+      await openProfileRow(page, "profile-provider-row", { touch: mobile });
       await expect(page.getByTestId("provider-key-source")).toContainText("Workspace-provided");
       await expect(
         page.getByTestId("env-var-row-0").getByRole("combobox", { name: "Mode", exact: true }),
@@ -472,6 +477,7 @@ export function registerWorkspaceProfileSlotTests(mobile: boolean) {
       );
 
       await page.reload();
+      await openProfileRow(page, "profile-env-vars-row", { touch: mobile });
       await expect(
         page.getByTestId("env-var-row-0").getByRole("textbox", { name: "Key", exact: true }),
       ).toHaveValue("RENAMED_AGENT_SLOT");

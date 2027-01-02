@@ -780,12 +780,13 @@ export function registerAutomationCredentialTests(mobile: boolean) {
       ).toBeGreaterThan(0);
       const sharedProfile = mockAgent!.profiles[0];
       agentProfileId = sharedProfile.id;
-      agentProfileName = sharedProfile.name;
+      agentProfileName = "Automation Credential Profile";
       const profileUpdate = await ownerContext.request.patch(
         `${baseUrl}/api/v1/agent-profiles/${agentProfileId}`,
         {
           headers: { "X-Kandev-Interim-Settings-Interlock": interlock },
           data: {
+            name: agentProfileName,
             env_vars: [{ key: AGENT_SECRET_KEY, secret_id: ownerSecret.id }],
           },
         },

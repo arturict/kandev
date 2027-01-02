@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { chooseUnavailableModel } from "../../helpers/agent-profile-page";
 import type { BackendContext } from "../../fixtures/backend";
 import type { SeedData } from "../../fixtures/test-base";
 import type { ApiClient } from "../../helpers/api-client";
@@ -175,9 +176,10 @@ async function editProfile(ctx: Context, profileId: string) {
   await closeModelConfigSheetIfOpen(page);
   await page.keyboard.press("Escape");
   await expect(selector).toContainText(label);
-  await activate(page.getByTestId("profile-fallback-settings-trigger"));
-  await activate(page.getByRole("switch", { name: "Require exact model" }));
-  await activate(page.getByRole("button", { name: /^Save( changes)?$/i }).first());
+  await chooseUnavailableModel(page, "Stop with an error", { touch: mobile });
+  const saveBar = page.getByTestId("settings-floating-save");
+  await expect(saveBar.getByText("Loading model options…", { exact: true })).toBeHidden();
+  await activate(saveBar.getByRole("button", { name: "Save changes", exact: true }));
   await expect
     .poll(() => api.getAgentProfile(profileId))
     .toMatchObject({ model: target, requireExactModel: true });

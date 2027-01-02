@@ -55,6 +55,7 @@ export function RepositorySetEditorDialog({
       }
       description={t("workspaces:repositorySetsEditorDescription")}
       contentTestId="repository-set-editor-surface"
+      popoverContainerRef={setPopoverContainer}
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -82,7 +83,7 @@ export function RepositorySetEditorDialog({
       }
     >
       <TaskCreateDialogPopoverContainerProvider container={popoverContainer}>
-        <div ref={setPopoverContainer} data-testid="repository-set-editor-form-surface">
+        <div data-testid="repository-set-editor-form-surface">
           <RepositorySetEditorBody
             workspaceId={workspaceId}
             draft={draft}
